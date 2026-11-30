@@ -1,0 +1,74 @@
+name: Publish NuGet package
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - name: Validate selected release tag
+        id: version
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF_TYPE" != "tag" || ! "$GITHUB_REF_NAME" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-(alpha|beta|rc)(\.(0|[1-9][0-9]*))?)?$ ]]; then
+            echo "Select a release tag such as v0.1.0 or v0.1.0-beta.1."
+            exit 1
+          fi
+          echo "value=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Build solution
+        run: dotnet build AutoSpan.slnx -c Release
+
+      - name: Run tests
+        run: dotnet test AutoSpan.slnx -c Release --no-build
+
+      - name: Pack generator
+        env:
+          PACKAGE_VERSION: ${{ steps.version.outputs.value }}
+        run: >-
+          dotnet pack src/AutoSpan/AutoSpan.csproj -c Release
+          -p:Version="$PACKAGE_VERSION"
+          -p:RepositoryUrl="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          -o artifacts
+
+      - name: Verify package in a separate consumer
+        env:
+          PACKAGE_VERSION: ${{ steps.version.outputs.value }}
+        run: |
+          dotnet restore tests/AutoSpan.PackageSmoke/AutoSpan.PackageSmoke.csproj \
+            --source "$GITHUB_WORKSPACE/artifacts" \
+            --packages "$RUNNER_TEMP/autospan-package-cache" \
+            --no-cache -p:AutoSpanPackageVersion="$PACKAGE_VERSION"
+          dotnet run --project tests/AutoSpan.PackageSmoke -c Release --no-restore \
+            -p:AutoSpanPackageVersion="$PACKAGE_VERSION"
+
+      - name: Get short-lived NuGet credentials
+        uses: NuGet/login@v1
+        id: login
+        with:
+          user: ${{ secrets.NUGET_USER }}
+
+      - name: Publish verified package
+        env:
+          PACKAGE_VERSION: ${{ steps.version.outputs.value }}
+          NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
+        run: >-
+          dotnet nuget push "artifacts/AutoSpan.$PACKAGE_VERSION.nupkg"
+          --api-key "$NUGET_API_KEY"
+          --source https://api.nuget.org/v3/index.json
+
+

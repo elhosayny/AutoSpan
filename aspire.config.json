@@ -1,0 +1,5 @@
+{
+  "appHost": {
+    "path": "samples/AutoSpan.Samples.AppHost/AutoSpan.Samples.AppHost.csproj"
+  }
+}

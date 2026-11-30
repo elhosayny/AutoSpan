@@ -1,0 +1,10 @@
+public sealed class OrderService : IOrderService
+{
+    public async Task<int> CountAsync(string orderType, string customerId)
+    {
+        await Task.Yield();
+        return 42;
+    }
+
+    public void Fail() => throw new InvalidOperationException("private error details");
+}
