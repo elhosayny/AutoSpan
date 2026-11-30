@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build-test-package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Build solution
+        run: dotnet build AutoSpan.slnx -c Release
+
+      - name: Run tests
+        run: dotnet test AutoSpan.slnx -c Release --no-build
+
+      - name: Pack generator
+        env:
+          PACKAGE_VERSION: 0.1.0-ci.${{ github.run_id }}
+        run: >-
+          dotnet pack src/AutoSpan/AutoSpan.csproj -c Release
+          -p:Version="$PACKAGE_VERSION"
+          -p:RepositoryUrl="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          -o artifacts
+
+      - name: Verify package in a separate consumer
+        env:
+          PACKAGE_VERSION: 0.1.0-ci.${{ github.run_id }}
+        run: |
+          dotnet restore tests/AutoSpan.PackageSmoke/AutoSpan.PackageSmoke.csproj \
+            --source "$GITHUB_WORKSPACE/artifacts" \
+            --packages "$RUNNER_TEMP/autospan-package-cache" \
+            --no-cache -p:AutoSpanPackageVersion="$PACKAGE_VERSION"
+          dotnet run --project tests/AutoSpan.PackageSmoke -c Release --no-restore \
+            -p:AutoSpanPackageVersion="$PACKAGE_VERSION"
+
