@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AutoSpanPackageVersion Condition="'$(AutoSpanPackageVersion)' == ''">0.1.0-local</AutoSpanPackageVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="AutoSpan" Version="$(AutoSpanPackageVersion)" />
+  </ItemGroup>
+</Project>

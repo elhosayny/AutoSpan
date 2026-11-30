@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsTestProject>true</IsTestProject>
+    <NoWarn>$(NoWarn);RS1036</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.8.0" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="../../src/AutoSpan/InterfaceModel.cs" Link="GeneratorModels/InterfaceModel.cs" />
+    <Compile Include="../../src/AutoSpan/MethodModel.cs" Link="GeneratorModels/MethodModel.cs" />
+    <Compile Include="../../src/AutoSpan/ParameterModel.cs" Link="GeneratorModels/ParameterModel.cs" />
+    <Compile Include="../../src/AutoSpan/SourceWriter.cs" Link="GeneratorModels/SourceWriter.cs" />
+    <Compile Include="../../src/AutoSpan/AttributeSources.cs" Link="GeneratorModels/AttributeSources.cs" />
+    <Compile Include="../../src/AutoSpan/TracingGenerator.cs" Link="Generator/TracingGenerator.cs" />
+    <Compile Include="../../src/AutoSpan/InterfaceAnalyzer.cs" Link="Generator/InterfaceAnalyzer.cs" />
+    <Compile Include="../../src/AutoSpan/DecoratorEmitter.cs" Link="Generator/DecoratorEmitter.cs" />
+    <Compile Include="../../src/AutoSpan/DependencyInjectionEmitter.cs" Link="Generator/DependencyInjectionEmitter.cs" />
+    <Compile Include="../../src/AutoSpan/ModelCollectionComparer.cs" Link="Generator/ModelCollectionComparer.cs" />
+    <ProjectReference Include="../../src/AutoSpan/AutoSpan.csproj"
+                      OutputItemType="Analyzer"
+                      ReferenceOutputAssembly="false" />
+  </ItemGroup>
+</Project>
