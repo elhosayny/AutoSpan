@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/samples/">
+    <Project Path="samples/AutoSpan.Samples.AppHost/AutoSpan.Samples.AppHost.csproj" />
+    <Project Path="samples/AutoSpan.Samples.WebApi/AutoSpan.Samples.WebApi.csproj" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/AutoSpan/AutoSpan.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/AutoSpan.Tests/AutoSpan.Tests.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,39 @@
+using System.Collections.Immutable;
+using AutoSpan;
+using Xunit;
+
+public sealed class GeneratorModelTests
+{
+    [Fact]
+    public void IndependentlyBuiltModelsCompareByValue()
+    {
+        var first = Create("order.type", "string", "Place");
+        var second = Create("order.type", "string", "Place");
+
+        Assert.Equal(first, second);
+        Assert.Equal(first.GetHashCode(), second.GetHashCode());
+        Assert.NotEqual(first, Create("different", "string", "Place"));
+        Assert.NotEqual(first, Create("order.type", "int", "Place"));
+        Assert.NotEqual(first, Create("order.type", "string", "Cancel"));
+        Assert.NotEqual(first, Create(null, "string", "Place"));
+    }
+
+    [Fact]
+    public void MethodAndParameterOrderAffectsEquality()
+    {
+        var first = new ParameterModel("first", "int", null);
+        var second = new ParameterModel("second", "int", null);
+        var one = new MethodModel("One", "void", false, false, true, ImmutableArray.Create(first, second));
+        var reversed = new MethodModel("One", "void", false, false, true, ImmutableArray.Create(second, first));
+        var two = new MethodModel("Two", "void", false, false, true, ImmutableArray<ParameterModel>.Empty);
+
+        Assert.NotEqual(one, reversed);
+        Assert.NotEqual(Interface(ImmutableArray.Create(one, two)), Interface(ImmutableArray.Create(two, one)));
+    }
+
+    private static InterfaceModel Create(string? tag, string type, string method) => Interface(ImmutableArray.Create(
+        new MethodModel(method, "void", false, false, true, ImmutableArray.Create(new ParameterModel("value", type, tag)))));
+
+    private static InterfaceModel Interface(ImmutableArray<MethodModel> methods) =>
+        new("hint", "global::IOrder", "IOrder", "TracedOrder", "", "Example", "public", true, 0, methods);
+}

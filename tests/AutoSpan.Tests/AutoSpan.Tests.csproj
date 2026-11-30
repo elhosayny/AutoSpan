@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="../../src/AutoSpan/InterfaceModel.cs" Link="GeneratorModels/InterfaceModel.cs" />
+    <Compile Include="../../src/AutoSpan/MethodModel.cs" Link="GeneratorModels/MethodModel.cs" />
+    <Compile Include="../../src/AutoSpan/ParameterModel.cs" Link="GeneratorModels/ParameterModel.cs" />
+    <Compile Include="../../src/AutoSpan/SourceWriter.cs" Link="GeneratorModels/SourceWriter.cs" />
+    <Compile Include="../../src/AutoSpan/AttributeSources.cs" Link="GeneratorModels/AttributeSources.cs" />
+    <ProjectReference Include="../../src/AutoSpan/AutoSpan.csproj"
+                      OutputItemType="Analyzer"
+                      ReferenceOutputAssembly="false" />
+  </ItemGroup>
+</Project>
