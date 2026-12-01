@@ -85,6 +85,7 @@ This configuration requires the OpenTelemetry hosting, ASP.NET Core instrumentat
 - Interfaces must be top-level and non-generic, with no inherited interfaces.
 - Supported interfaces contain instance methods, including generic methods with C# 8-compatible constraints, with by-value parameters and non-`ref` returns. Properties, events, static methods, and other unsupported members produce a compilation error.
 - A generic method's type parameters cannot have the generated decorator's name (for example, `TracedOrderService`).
+- A method with the same name as its generated decorator is implemented explicitly and must be called through the interface.
 - Calls must pass through the generated decorator to be traced. Calls made directly to the implementation, including calls between its own methods, bypass it.
 - Generated tracing code uses `Activity` APIs that must be available to the consuming application.
 

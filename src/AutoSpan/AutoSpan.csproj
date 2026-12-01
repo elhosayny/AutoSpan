@@ -12,6 +12,7 @@
     <Authors>AutoSpan contributors</Authors>
     <Description>Generate Activity tracing decorators for interface-based .NET services.</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageIcon>nuget-logo.png</PackageIcon>
     <PackageReadmeFile>nuget-readme.md</PackageReadmeFile>
     <PackageTags>tracing;opentelemetry;source-generator;activity</PackageTags>
     <RepositoryType>git</RepositoryType>
@@ -28,6 +29,10 @@
           PackagePath="analyzers/dotnet/cs"
           Visible="false" />
     <None Include="../../docs/nuget-readme.md"
+          Pack="true"
+          PackagePath="/"
+          Visible="false" />
+    <None Include="../../docs/images/nuget-logo.png"
           Pack="true"
           PackagePath="/"
           Visible="false" />

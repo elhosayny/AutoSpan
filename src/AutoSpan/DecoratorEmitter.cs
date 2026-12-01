@@ -54,14 +54,15 @@ internal static class DecoratorEmitter
         source.Unindent();
         source.WriteLine("}");
 
-        foreach (var method in model.Methods) WriteMethod(source, method, model.Name, model.DecoratorType);
+        foreach (var method in model.Methods) WriteMethod(source, method, model);
 
         source.Unindent();
         source.WriteLine("}");
     }
 
-    private static void WriteMethod(SourceWriter source, MethodModel method, string interfaceName, string className)
+    private static void WriteMethod(SourceWriter source, MethodModel method, InterfaceModel model)
     {
+        bool explicitImplementation = method.Name == model.ClassName;
         string activityName = UniqueName(method, "__autoSpanActivity");
         string exceptionName = UniqueName(method, "__autoSpanException");
         string tagValueName = UniqueName(method, "__autoSpanTagValue");
@@ -71,11 +72,22 @@ internal static class DecoratorEmitter
         string typeArguments = method.TypeParameters.Length == 0 ? "" : "<" + string.Join(", ", method.TypeParameters.Select(Id)) + ">";
 
         source.WriteLine();
-        source.WriteLine($"public {asyncModifier}{method.ReturnType} {Id(method.Name)}{typeArguments}({parameters})");
-        foreach (var constraint in method.Constraints) source.WriteLine(constraint);
+        string accessibility = explicitImplementation ? "" : "public ";
+        string qualifier = explicitImplementation ? model.FullName + "." : "";
+        source.WriteLine($"{accessibility}{asyncModifier}{method.ReturnType} {qualifier}{Id(method.Name)}{typeArguments}({parameters})");
+        if (!explicitImplementation)
+            foreach (var constraint in method.Constraints) source.WriteLine(constraint);
+        else
+            foreach (var constraint in method.Constraints)
+            {
+                int separator = constraint.IndexOf(" : ", System.StringComparison.Ordinal);
+                string kind = constraint.Substring(separator + 3).Split(',')[0];
+                if (kind == "class" || kind == "struct" || kind == "unmanaged")
+                    source.WriteLine(constraint.Substring(0, separator + 3) + (kind == "unmanaged" ? "struct" : kind));
+            }
         source.WriteLine("{");
         source.Indent();
-        source.WriteLine($"using (var {activityName} = {className}.Source.StartActivity({Literal(interfaceName + "." + method.Name)}))");
+        source.WriteLine($"using (var {activityName} = {model.DecoratorType}.Source.StartActivity({Literal(model.Name + "." + method.Name)}))");
         source.WriteLine("{");
         source.Indent();
 
