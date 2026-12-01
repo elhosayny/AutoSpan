@@ -1,0 +1,27 @@
+version: 2
+updates:
+  - package-ecosystem: nuget
+    directories:
+      - /src/AutoSpan
+      - /samples/AutoSpan.Samples.WebApi
+      - /samples/AutoSpan.Samples.AppHost
+      - /tests/AutoSpan.Tests
+    schedule:
+      interval: weekly
+    groups:
+      opentelemetry:
+        patterns:
+          - OpenTelemetry.*
+      aspire:
+        patterns:
+          - Aspire.*
+
+  - package-ecosystem: dotnet-sdk
+    directory: /
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
