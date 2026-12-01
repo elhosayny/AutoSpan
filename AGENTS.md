@@ -57,6 +57,7 @@ The initial request specified only the first two; the remaining items are possib
 The Web API sample demonstrates synchronous and asynchronous generic methods via `/orders/summary`.
 Swagger UI is available at `/swagger` in the sample's development environment.
 Issue #1 collision detection is implemented on `feature/1-decorator-name-collision`; broader diagnostic and syntax coverage remains open.
+Issue #2 generated field collision handling is implemented on `feature/2-source-field-collision`, with C# 8 compilation and runtime tracing coverage.
 
 ## Decision log
 

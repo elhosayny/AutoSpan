@@ -41,26 +41,28 @@ internal static class DecoratorEmitter
     private static void WriteDecorator(SourceWriter source, InterfaceModel model)
     {
         string className = Id(model.ClassName);
+        string sourceName = UniqueMemberName(model, "Source");
+        string innerName = UniqueMemberName(model, "_inner");
         source.WriteLine($"{model.Accessibility} sealed class {className} : {model.FullName}");
         source.WriteLine("{");
         source.Indent();
-        source.WriteLine($"private static readonly global::System.Diagnostics.ActivitySource Source = new global::System.Diagnostics.ActivitySource({Literal(model.AssemblyName)});");
-        source.WriteLine($"private readonly {model.FullName} _inner;");
+        source.WriteLine($"private static readonly global::System.Diagnostics.ActivitySource {sourceName} = new global::System.Diagnostics.ActivitySource({Literal(model.AssemblyName)});");
+        source.WriteLine($"private readonly {model.FullName} {innerName};");
         source.WriteLine();
         source.WriteLine($"public {className}({model.FullName} inner)");
         source.WriteLine("{");
         source.Indent();
-        source.WriteLine("_inner = inner ?? throw new global::System.ArgumentNullException(nameof(inner));");
+        source.WriteLine($"this.{innerName} = inner ?? throw new global::System.ArgumentNullException(nameof(inner));");
         source.Unindent();
         source.WriteLine("}");
 
-        foreach (var method in model.Methods) WriteMethod(source, method, model);
+        foreach (var method in model.Methods) WriteMethod(source, method, model, sourceName, innerName);
 
         source.Unindent();
         source.WriteLine("}");
     }
 
-    private static void WriteMethod(SourceWriter source, MethodModel method, InterfaceModel model)
+    private static void WriteMethod(SourceWriter source, MethodModel method, InterfaceModel model, string sourceName, string innerName)
     {
         bool explicitImplementation = method.Name == model.ClassName;
         string activityName = UniqueName(method, "__autoSpanActivity");
@@ -87,7 +89,7 @@ internal static class DecoratorEmitter
             }
         source.WriteLine("{");
         source.Indent();
-        source.WriteLine($"using (var {activityName} = {model.DecoratorType}.Source.StartActivity({Literal(model.Name + "." + method.Name)}))");
+        source.WriteLine($"using (var {activityName} = {model.DecoratorType}.{sourceName}.StartActivity({Literal(model.Name + "." + method.Name)}))");
         source.WriteLine("{");
         source.Indent();
 
@@ -112,7 +114,7 @@ internal static class DecoratorEmitter
         source.Indent();
         string prefix = method.IsAsync ? (method.HasResult ? "return await " : "await ") : (method.ReturnsVoid ? "" : "return ");
         string suffix = method.IsAsync ? ".ConfigureAwait(false)" : "";
-        source.WriteLine($"{prefix}this._inner.{Id(method.Name)}{typeArguments}({arguments}){suffix};");
+        source.WriteLine($"{prefix}this.{innerName}.{Id(method.Name)}{typeArguments}({arguments}){suffix};");
         source.Unindent();
         source.WriteLine("}");
         source.WriteLine($"catch (global::System.Exception {exceptionName})");
@@ -137,6 +139,12 @@ internal static class DecoratorEmitter
     private static string UniqueName(MethodModel method, string name)
     {
         while (method.Parameters.Any(parameter => parameter.Name == name) || method.TypeParameters.Contains(name)) name += "_";
+        return name;
+    }
+
+    private static string UniqueMemberName(InterfaceModel model, string name)
+    {
+        while (name == model.ClassName || model.Methods.Any(method => method.Name == name)) name += "_";
         return name;
     }
 }
