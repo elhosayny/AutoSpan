@@ -83,6 +83,10 @@ Keep each declared type in its own file. Keep the incremental pipeline in Tracin
 
 Keep changes within the requested scope, build and test what exists, update progress, summarize results, and propose a commit message. Explicitly report checks that were not run. Do not push anything.
 
+## Branch and commit convention
+
+For issue-related work, create a new branch from up-to-date `origin/main`. Include the issue number in the branch name and in the commit title as `(#ID)`. Write a descriptive commit body that references the issue, so GitHub can use the commit title and body when proposing a pull request title and description. If the relevant issue is unclear, identify it before committing rather than inventing a number.
+
 
 
 
