@@ -1,4 +1,6 @@
 using System.Text;
+using System.Linq;
+using System.Collections.Immutable;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Text;
@@ -8,6 +10,11 @@ namespace AutoSpan;
 [Generator(LanguageNames.CSharp)]
 public sealed class TracingGenerator : IIncrementalGenerator
 {
+    private static readonly DiagnosticDescriptor DecoratorNameCollision = new DiagnosticDescriptor(
+        "AS0001", "Decorator name collision",
+        "Interfaces {0} generate the same decorator '{1}'; rename an interface or move it to a different namespace",
+        "AutoSpan", DiagnosticSeverity.Error, isEnabledByDefault: true);
+
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
         context.RegisterPostInitializationOutput(static output =>
@@ -28,8 +35,21 @@ public sealed class TracingGenerator : IIncrementalGenerator
                 && compilation.GetTypeByMetadataName("Microsoft.Extensions.DependencyInjection.IKeyedServiceProvider") != null)
             .WithTrackingName("AutoSpan.DependencyInjectionAvailable");
 
-        var registrations = interfaces.Collect()
+        var allInterfaces = interfaces.Collect()
             .WithComparer(ModelCollectionComparer.Instance)
+            .WithTrackingName("AutoSpan.AllInterfaces");
+
+        context.RegisterSourceOutput(allInterfaces.WithTrackingName("AutoSpan.Collisions"), static (output, models) =>
+        {
+            foreach (var group in models.GroupBy(model => model.DecoratorType).Where(group => group.Count() > 1))
+            {
+                output.ReportDiagnostic(Diagnostic.Create(DecoratorNameCollision, Location.None,
+                    string.Join(", ", group.Select(model => "'" + model.FullName + "'").OrderBy(name => name, System.StringComparer.Ordinal)),
+                    group.Key));
+            }
+        });
+
+        var registrations = allInterfaces
             .Combine(dependencyInjectionAvailable)
             .WithTrackingName("AutoSpan.DependencyInjection");
 
@@ -38,13 +58,19 @@ public sealed class TracingGenerator : IIncrementalGenerator
             if (input.Right && input.Left.Length > 0)
             {
                 output.AddSource("AutoSpan.DependencyInjection.g.cs", SourceText.From(
-                    DependencyInjectionEmitter.Emit(input.Left), Encoding.UTF8));
+                    DependencyInjectionEmitter.Emit(input.Left.Where(model => !HasCollision(model, input.Left)).ToImmutableArray()), Encoding.UTF8));
             }
         });
 
         context.RegisterSourceOutput(
-            interfaces.WithTrackingName("AutoSpan.Output"),
-            static (output, model) =>
-                output.AddSource(model.Hint, SourceText.From(DecoratorEmitter.Emit(model), Encoding.UTF8)));
+            interfaces.Combine(allInterfaces).WithTrackingName("AutoSpan.Output"),
+            static (output, input) =>
+            {
+                if (!HasCollision(input.Left, input.Right))
+                    output.AddSource(input.Left.Hint, SourceText.From(DecoratorEmitter.Emit(input.Left), Encoding.UTF8));
+            });
     }
+
+    private static bool HasCollision(InterfaceModel model, System.Collections.Immutable.ImmutableArray<InterfaceModel> models) =>
+        models.Count(other => other.DecoratorType == model.DecoratorType) > 1;
 }
