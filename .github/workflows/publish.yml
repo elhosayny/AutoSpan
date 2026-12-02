@@ -9,7 +9,7 @@ permissions:
 jobs:
   publish:
     runs-on: ubuntu-latest
-    environment: release
+    environment: nuget-publish
     permissions:
       contents: read
       id-token: write

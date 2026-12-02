@@ -58,6 +58,7 @@ The Web API sample demonstrates synchronous and asynchronous generic methods via
 Swagger UI is available at `/swagger` in the sample's development environment.
 Issue #1 collision detection is implemented on `feature/1-decorator-name-collision`; broader diagnostic and syntax coverage remains open.
 Issue #2 generated field collision handling is implemented on `feature/2-source-field-collision`, with C# 8 compilation and runtime tracing coverage.
+Issue #4 preserves optional parameter metadata and defaults, caller information, and `params` arrays on public generated decorator methods. Parameter declaration forms are selected across the full signature to respect C# ordering; methods implemented explicitly remain callable through the interface.
 
 ## Decision log
 
@@ -77,7 +78,11 @@ Issue #2 generated field collision handling is implemented on `feature/2-source-
 
 ## Code organization
 
-Keep each declared type in its own file. Keep the incremental pipeline in TracingGenerator, symbol analysis in InterfaceAnalyzer, value-equal data in models, and source rendering in emitters using SourceWriter for indentation.
+Keep each declared type in its own file. Keep the incremental pipeline in TracingGenerator, coordinate symbol analysis in InterfaceAnalyzer with focused parameter and default-formatting helpers, keep value-equal data in models, and render source in emitters using SourceWriter for indentation.
+
+Always use braces for `if` and `else` bodies, including single statements, and for `switch` statements.
+
+The optional pre-commit hook in `.githooks` verifies library formatting and unused imports; installation and formatting commands are documented in `CONTRIBUTING.md`.
 
 ## End-of-task rule
 
@@ -85,7 +90,7 @@ Keep changes within the requested scope, build and test what exists, update prog
 
 ## Branch and commit convention
 
-For issue-related work, create a new branch from up-to-date `origin/main`. Include the issue number in the branch name and in the commit title as `(#ID)`. Write a descriptive commit body that references the issue, so GitHub can use the commit title and body when proposing a pull request title and description. If the relevant issue is unclear, identify it before committing rather than inventing a number.
+For issue-related work, create a new branch from up-to-date `origin/main`. Create a new worktree whenever creating a feature branch, and do the feature work in that worktree. Include the issue number in the branch name and in the commit title as `(#ID)`. Write a descriptive commit body that references the issue, so GitHub can use the commit title and body when proposing a pull request title and description. If the relevant issue is unclear, identify it before committing rather than inventing a number.
 
 
 

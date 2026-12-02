@@ -1,7 +1,7 @@
 ![AutoSpan logo](docs/images/logo.png)
 =======
 [![NuGet](https://img.shields.io/nuget/v/AutoSpan?label=nuget)](https://www.nuget.org/packages/AutoSpan/)
-[![Downloads](https://img.shields.io/nuget/dt/AutoSpan?style=plastic)](https://www.nuget.org/packages/AutoSpan/)
+[![Downloads](https://img.shields.io/nuget/dt/AutoSpan)](https://www.nuget.org/packages/AutoSpan/)
 [![Build](https://img.shields.io/github/actions/workflow/status/elhosayny/AutoSpan/ci.yml?label=Build&logo=github)](https://github.com/elhosayny/AutoSpan/actions/workflows/ci.yml)
 
 AutoSpan is a C# source generator that adds distributed tracing to interface-based services. Mark an interface with `[Traced]`, register its implementation with dependency injection, and AutoSpan generates a decorator that creates an `Activity` for each supported method call.
@@ -76,7 +76,7 @@ This configuration requires the OpenTelemetry hosting, ASP.NET Core instrumentat
 - Synchronous methods and methods returning `void`, `Task`, `Task<T>`, `ValueTask`, or `ValueTask<T>`. Asynchronous spans remain open until the operation completes.
 - Error status and an `error.type` tag when a decorated call throws. The exception is rethrown; its message and unannotated method arguments are not exported by AutoSpan.
 - `AddAutoSpan()` integration for Microsoft dependency injection.
-- Direct use of generated decorators when dependency injection is not used.
+- Direct use of generated decorators when dependency injection is not used, including optional parameter defaults and `params` arrays on public methods.
 - An ASP.NET Core sample with an Aspire dashboard and an xUnit test project.
 
 ## Current limitations

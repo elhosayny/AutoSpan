@@ -29,7 +29,11 @@ internal static class DependencyInjectionEmitter
         source.WriteLine("services.Add(ServiceDescriptor.KeyedSingleton(typeof(object), Marker, Marker));");
         foreach (var model in models)
         {
-            if (model.ServiceType.Length == 0) continue;
+            if (model.ServiceType.Length == 0)
+            {
+                continue;
+            }
+
             source.WriteLine($"Decorate(services, typeof({model.ServiceType}), inner => new {model.DecoratorType}(({model.ServiceType})inner));");
         }
         source.WriteLine("return services;");

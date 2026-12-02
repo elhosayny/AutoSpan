@@ -24,6 +24,9 @@
     <Compile Include="../../src/AutoSpan/AttributeSources.cs" Link="GeneratorModels/AttributeSources.cs" />
     <Compile Include="../../src/AutoSpan/TracingGenerator.cs" Link="Generator/TracingGenerator.cs" />
     <Compile Include="../../src/AutoSpan/InterfaceAnalyzer.cs" Link="Generator/InterfaceAnalyzer.cs" />
+    <Compile Include="../../src/AutoSpan/ParameterAnalyzer.cs" Link="Generator/ParameterAnalyzer.cs" />
+    <Compile Include="../../src/AutoSpan/ParameterDefaultFormatter.cs" Link="Generator/ParameterDefaultFormatter.cs" />
+    <Compile Include="../../src/AutoSpan/SymbolTypeName.cs" Link="Generator/SymbolTypeName.cs" />
     <Compile Include="../../src/AutoSpan/DecoratorEmitter.cs" Link="Generator/DecoratorEmitter.cs" />
     <Compile Include="../../src/AutoSpan/DependencyInjectionEmitter.cs" Link="Generator/DependencyInjectionEmitter.cs" />
     <Compile Include="../../src/AutoSpan/ModelCollectionComparer.cs" Link="Generator/ModelCollectionComparer.cs" />

@@ -34,9 +34,21 @@ internal readonly struct MethodModel : IEquatable<MethodModel>
     public override int GetHashCode()
     {
         int hash = Name.GetHashCode();
-        foreach (var parameter in Parameters) hash = unchecked(hash * 397 ^ parameter.GetHashCode());
-        foreach (var parameter in TypeParameters) hash = unchecked(hash * 397 ^ parameter.GetHashCode());
-        foreach (var constraint in Constraints) hash = unchecked(hash * 397 ^ constraint.GetHashCode());
+        foreach (var parameter in Parameters)
+        {
+            hash = unchecked(hash * 397 ^ parameter.GetHashCode());
+        }
+
+        foreach (var parameter in TypeParameters)
+        {
+            hash = unchecked(hash * 397 ^ parameter.GetHashCode());
+        }
+
+        foreach (var constraint in Constraints)
+        {
+            hash = unchecked(hash * 397 ^ constraint.GetHashCode());
+        }
+
         return hash;
     }
 }

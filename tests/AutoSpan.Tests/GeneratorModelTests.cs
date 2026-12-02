@@ -5,6 +5,20 @@ using Xunit;
 public sealed class GeneratorModelTests
 {
     [Fact]
+    public void ParameterDefaultsAndParamsAffectEquality()
+    {
+        var original = new ParameterModel("value", "int[]", null, true, "default");
+        var equal = new ParameterModel("value", "int[]", null, true, "default");
+        Assert.Equal(original, equal);
+        Assert.Equal(original.GetHashCode(), equal.GetHashCode());
+        Assert.NotEqual(original, new ParameterModel("value", "int[]", null, false, "default"));
+        Assert.NotEqual(original, new ParameterModel("value", "int[]", null, true, null));
+        Assert.NotEqual(original, new ParameterModel("value", "int[]", null, true, "default", 1));
+        Assert.NotEqual(original, new ParameterModel("value", "int[]", null, true, "default", null, "attribute"));
+        Assert.NotEqual(original, new ParameterModel("value", "int[]", null, true, "default", null, null, "caller"));
+        Assert.NotEqual(original, new ParameterModel("value", "int[]", null, true, "default", null, null, null, true));
+    }
+    [Fact]
     public void IndependentlyBuiltModelsCompareByValue()
     {
         var first = Create("order.type", "string", "Place");

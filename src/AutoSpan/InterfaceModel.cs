@@ -42,7 +42,11 @@ internal readonly struct InterfaceModel : IEquatable<InterfaceModel>
     public override int GetHashCode()
     {
         int hash = Hint.GetHashCode();
-        foreach (var method in Methods) hash = unchecked(hash * 397 ^ method.GetHashCode());
+        foreach (var method in Methods)
+        {
+            hash = unchecked(hash * 397 ^ method.GetHashCode());
+        }
+
         return hash;
     }
 }

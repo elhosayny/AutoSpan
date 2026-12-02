@@ -1,0 +1,6 @@
+root = true
+
+[src/AutoSpan/**.cs]
+dotnet_diagnostic.IDE0005.severity = warning
+dotnet_diagnostic.IDE0011.severity = warning
+csharp_prefer_braces = true

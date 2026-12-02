@@ -20,6 +20,22 @@ dotnet test AutoSpan.slnx -c Release
 
 The solution includes the generator, tests, and samples. To try the Web API sample and dashboard, install the Aspire CLI and run `aspire run`; see the [README](README.md#run-the-aspire-sample). For changes to packaging, see [local package verification](docs/releasing.md#verify-a-package-locally).
 
+## Code style
+
+Enable the repository's pre-commit hook once per clone:
+
+```sh
+git config core.hooksPath .githooks
+```
+
+The hook checks the library project in the working tree with `dotnet format` and blocks a commit if formatting or style changes are needed. It does not check the samples or test project, or modify or stage files. It checks the current working tree, including unstaged changes; review and stage your changes before committing. To apply formatting and remove unused imports in the library, run:
+
+```sh
+dotnet format src/AutoSpan/AutoSpan.csproj
+```
+
+The test project links generator source files with different implicit imports. Checking those files in the test project can incorrectly remove imports needed by the generator. Review the resulting changes before staging them. The .NET SDK and any packages needed to restore the library must be available when committing.
+
 ## Working on the generator
 
 - The generator is in `src/AutoSpan/`; its xUnit tests are in `tests/AutoSpan.Tests/`.

@@ -12,13 +12,21 @@ internal sealed class SourceWriter
 
     public void Unindent()
     {
-        if (_indentation == 0) throw new InvalidOperationException("Cannot unindent beyond the start of the source.");
+        if (_indentation == 0)
+        {
+            throw new InvalidOperationException("Cannot unindent beyond the start of the source.");
+        }
+
         _indentation--;
     }
 
     public void WriteLine(string line = "")
     {
-        if (line.Length != 0) _source.Append(' ', _indentation * 4).Append(line);
+        if (line.Length != 0)
+        {
+            _source.Append(' ', _indentation * 4).Append(line);
+        }
+
         _source.AppendLine();
     }
 
