@@ -9,10 +9,17 @@ internal sealed class ModelCollectionComparer : IEqualityComparer<ImmutableArray
 
     public bool Equals(ImmutableArray<InterfaceModel> x, ImmutableArray<InterfaceModel> y)
     {
-        if (x.Length != y.Length) return false;
+        if (x.Length != y.Length)
+        {
+            return false;
+        }
+
         for (int i = 0; i < x.Length; i++)
         {
-            if (!x[i].Equals(y[i])) return false;
+            if (!x[i].Equals(y[i]))
+            {
+                return false;
+            }
         }
 
         return true;
@@ -21,7 +28,11 @@ internal sealed class ModelCollectionComparer : IEqualityComparer<ImmutableArray
     public int GetHashCode(ImmutableArray<InterfaceModel> models)
     {
         int hash = 17;
-        foreach (var model in models) hash = unchecked(hash * 31 + model.GetHashCode());
+        foreach (var model in models)
+        {
+            hash = unchecked(hash * 31 + model.GetHashCode());
+        }
+
         return hash;
     }
 }

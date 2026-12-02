@@ -1,4 +1,5 @@
 using System.Linq;
+using System.Globalization;
 using Microsoft.CodeAnalysis.CSharp;
 
 namespace AutoSpan;
@@ -26,7 +27,10 @@ internal static class DecoratorEmitter
         else
         {
             for (int i = 0; i < model.InvalidTagCount; i++)
+            {
                 source.WriteDirective("#error AutoSpan SpanTag requires a supported parameter type and a non-empty tag name.");
+            }
+
             WriteDecorator(source, model);
         }
 
@@ -56,7 +60,10 @@ internal static class DecoratorEmitter
         source.Unindent();
         source.WriteLine("}");
 
-        foreach (var method in model.Methods) WriteMethod(source, method, model, sourceName, innerName);
+        foreach (var method in model.Methods)
+        {
+            WriteMethod(source, method, model, sourceName, innerName);
+        }
 
         source.Unindent();
         source.WriteLine("}");
@@ -68,7 +75,14 @@ internal static class DecoratorEmitter
         string activityName = UniqueName(method, "__autoSpanActivity");
         string exceptionName = UniqueName(method, "__autoSpanException");
         string tagValueName = UniqueName(method, "__autoSpanTagValue");
-        string parameters = string.Join(", ", method.Parameters.Select(parameter => parameter.Type + " " + Id(parameter.Name)));
+        string parameters = string.Join(", ", method.Parameters.Select(parameter => (!explicitImplementation && parameter.DateTimeDefaultTicks.HasValue
+                ? "[global::System.Runtime.InteropServices.Optional, global::System.Runtime.CompilerServices.DateTimeConstant(" + parameter.DateTimeDefaultTicks.Value.ToString(CultureInfo.InvariantCulture) + "L)] " : "")
+            + (!explicitImplementation && parameter.DefaultValueAttribute != null ? "[" + parameter.DefaultValueAttribute + "] " : "")
+            + (!explicitImplementation && parameter.CallerInfoAttribute != null ? "[" + parameter.CallerInfoAttribute + "] " : "")
+            + (!explicitImplementation && parameter.OptionalWithoutDefault ? "[global::System.Runtime.InteropServices.Optional] " : "")
+            + (parameter.IsParams ? "params " : "")
+            + parameter.Type + " " + Id(parameter.Name)
+            + (!explicitImplementation && parameter.DefaultValueAttribute == null && parameter.DefaultValue != null ? " = " + parameter.DefaultValue : "")));
         string arguments = string.Join(", ", method.Parameters.Select(parameter => Id(parameter.Name)));
         string asyncModifier = method.IsAsync ? "async " : "";
         string typeArguments = method.TypeParameters.Length == 0 ? "" : "<" + string.Join(", ", method.TypeParameters.Select(Id)) + ">";
@@ -78,15 +92,25 @@ internal static class DecoratorEmitter
         string qualifier = explicitImplementation ? model.FullName + "." : "";
         source.WriteLine($"{accessibility}{asyncModifier}{method.ReturnType} {qualifier}{Id(method.Name)}{typeArguments}({parameters})");
         if (!explicitImplementation)
-            foreach (var constraint in method.Constraints) source.WriteLine(constraint);
+        {
+            foreach (var constraint in method.Constraints)
+            {
+                source.WriteLine(constraint);
+            }
+        }
         else
+        {
             foreach (var constraint in method.Constraints)
             {
                 int separator = constraint.IndexOf(" : ", System.StringComparison.Ordinal);
                 string kind = constraint.Substring(separator + 3).Split(',')[0];
                 if (kind == "class" || kind == "struct" || kind == "unmanaged")
+                {
                     source.WriteLine(constraint.Substring(0, separator + 3) + (kind == "unmanaged" ? "struct" : kind));
+                }
             }
+        }
+
         source.WriteLine("{");
         source.Indent();
         source.WriteLine($"using (var {activityName} = {model.DecoratorType}.{sourceName}.StartActivity({Literal(model.Name + "." + method.Name)}))");
@@ -138,13 +162,21 @@ internal static class DecoratorEmitter
 
     private static string UniqueName(MethodModel method, string name)
     {
-        while (method.Parameters.Any(parameter => parameter.Name == name) || method.TypeParameters.Contains(name)) name += "_";
+        while (method.Parameters.Any(parameter => parameter.Name == name) || method.TypeParameters.Contains(name))
+        {
+            name += "_";
+        }
+
         return name;
     }
 
     private static string UniqueMemberName(InterfaceModel model, string name)
     {
-        while (name == model.ClassName || model.Methods.Any(method => method.Name == name)) name += "_";
+        while (name == model.ClassName || model.Methods.Any(method => method.Name == name))
+        {
+            name += "_";
+        }
+
         return name;
     }
 }

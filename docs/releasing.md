@@ -22,8 +22,8 @@ Use a fresh package cache or a new version when repeating the check after changi
 ## Configure publishing
 
 1. Create a GitHub repository and push the project when you are ready. The release workflow adds its repository URL to the package metadata from the GitHub Actions context.
-2. On NuGet.org, configure a trusted publishing policy for the package owner and GitHub repository. Set the workflow filename to `publish.yml` and the environment to `release`. Restrict the policy scope to the `AutoSpan` package ID. Confirm that the ID can be published by the intended NuGet account.
-3. In GitHub, configure a `release` environment. Add required reviewers or other protections if desired. Set `NUGET_USER` as a GitHub Actions secret to the NuGet.org account's profile name (not its email address).
+2. On NuGet.org, configure a trusted publishing policy for the package owner and GitHub repository. Set the workflow filename to `publish.yml` and the environment to `nuget-publish`. Restrict the policy scope to the `AutoSpan` package ID. Confirm that the ID can be published by the intended NuGet account. Update any existing policy that refers to `release` before publishing with the renamed environment.
+3. In GitHub, configure a `nuget-publish` environment. Recreate any required reviewers, protections, or environment-scoped secrets previously configured for `release`. Set `NUGET_USER` as a GitHub Actions secret to the NuGet.org account's profile name (not its email address).
 4. When ready to release, create and push a version tag such as `v0.1.0` or `v0.1.0-beta.1`. Accepted prerelease labels are `alpha`, `beta`, and `rc`, optionally followed by a numeric identifier without leading zeroes. From GitHub Actions, manually run **Publish NuGet package** and select that tag as the workflow ref. The workflow does not publish on a tag push alone.
 
 The release workflow builds the solution, runs the tests, packages the selected version, and runs the package smoke consumer before requesting a short-lived NuGet credential and publishing. A released package version cannot be replaced: publish a new version for corrections.

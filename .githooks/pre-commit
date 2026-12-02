@@ -1,0 +1,10 @@
+#!/bin/sh
+set -eu
+
+repo_root=$(git rev-parse --show-toplevel)
+cd "$repo_root"
+
+if ! dotnet format src/AutoSpan/AutoSpan.csproj --verify-no-changes --severity warn; then
+    printf '\nCode formatting or style checks failed. See CONTRIBUTING.md for formatting commands.\n' >&2
+    exit 1
+fi

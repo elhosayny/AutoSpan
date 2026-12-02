@@ -67,7 +67,9 @@ public sealed class TracingGenerator : IIncrementalGenerator
             static (output, input) =>
             {
                 if (!HasCollision(input.Left, input.Right))
+                {
                     output.AddSource(input.Left.Hint, SourceText.From(DecoratorEmitter.Emit(input.Left), Encoding.UTF8));
+                }
             });
     }
 
