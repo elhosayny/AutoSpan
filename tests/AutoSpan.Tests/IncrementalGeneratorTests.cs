@@ -1,0 +1,75 @@
+using AutoSpan;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Xunit;
+
+public sealed class IncrementalGeneratorTests
+{
+    [Fact]
+    public void ReusesUnchangedModelsAndInvalidatesChangedInterfaces()
+    {
+        const string source = """
+            using AutoSpan;
+            namespace Example
+            {
+                [Traced] public interface IOrder { void Place([SpanTag] string orderId, string secret); }
+            }
+            """;
+        var options = new CSharpParseOptions(LanguageVersion.CSharp8);
+        var tracedTree = CSharpSyntaxTree.ParseText(source, options, path: "Order.cs");
+        var unrelatedTree = CSharpSyntaxTree.ParseText("class Other { }", options, path: "Other.cs");
+        var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator)
+            .Select(path => MetadataReference.CreateFromFile(path));
+        var compilation = CSharpCompilation.Create("Consumer", new[] { tracedTree, unrelatedTree }, references,
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+        GeneratorDriver driver = CSharpGeneratorDriver.Create(
+            new[] { new TracingGenerator().AsSourceGenerator() }, parseOptions: options,
+            driverOptions: new GeneratorDriverOptions(IncrementalGeneratorOutputKind.None, trackIncrementalGeneratorSteps: true));
+
+        driver = Run(driver, compilation);
+        var original = Decorator(driver);
+        Assert.Contains("SetTag(\"orderId\"", original);
+        Assert.DoesNotContain("SetTag(\"secret\"", original);
+        Assert.DoesNotContain(".Message", original);
+
+        driver = Run(driver, compilation);
+        AssertReasons(driver, "AutoSpan.Interfaces", IncrementalStepRunReason.Unchanged);
+        AssertReasons(driver, "AutoSpan.Output", IncrementalStepRunReason.Cached);
+        Assert.Equal(original, Decorator(driver));
+
+        var editedUnrelated = CSharpSyntaxTree.ParseText("class Other { int Value; }", options, path: "Other.cs");
+        compilation = compilation.ReplaceSyntaxTree(unrelatedTree, editedUnrelated);
+        driver = Run(driver, compilation);
+        AssertReasons(driver, "AutoSpan.Interfaces", IncrementalStepRunReason.Unchanged);
+        AssertReasons(driver, "AutoSpan.AllInterfaces", IncrementalStepRunReason.Cached);
+        AssertReasons(driver, "AutoSpan.Output", IncrementalStepRunReason.Cached);
+        Assert.Equal(original, Decorator(driver));
+
+        var editedTraced = CSharpSyntaxTree.ParseText(source.Replace("Place(", "Submit("), options, path: "Order.cs");
+        compilation = compilation.ReplaceSyntaxTree(tracedTree, editedTraced);
+        driver = Run(driver, compilation);
+        AssertReasons(driver, "AutoSpan.Interfaces", IncrementalStepRunReason.Modified);
+        AssertReasons(driver, "AutoSpan.AllInterfaces", IncrementalStepRunReason.Modified);
+        AssertReasons(driver, "AutoSpan.Output", IncrementalStepRunReason.Modified);
+        Assert.Contains("Submit", Decorator(driver));
+        Assert.DoesNotContain("Place", Decorator(driver));
+    }
+
+    private static GeneratorDriver Run(GeneratorDriver driver, Compilation compilation)
+    {
+        driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out var output, out var diagnostics);
+        Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(output.GetDiagnostics(), diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
+        return driver;
+    }
+
+    private static string Decorator(GeneratorDriver driver) => driver.GetRunResult().Results.Single().GeneratedSources
+        .Single(source => source.HintName.StartsWith("AutoSpan.") && source.HintName.Length > 50).SourceText.ToString();
+
+    private static void AssertReasons(GeneratorDriver driver, string stage, IncrementalStepRunReason expected)
+    {
+        var steps = driver.GetRunResult().Results.Single().TrackedSteps[stage];
+        Assert.NotEmpty(steps);
+        Assert.All(steps.SelectMany(step => step.Outputs), output => Assert.Equal(expected, output.Reason));
+    }
+}

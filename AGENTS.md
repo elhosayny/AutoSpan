@@ -48,7 +48,7 @@ The initial request specified only the first two; the remaining items are possib
 3. [x] Define and test an initial additional signature: generic instance methods with C# 8-compatible constraints.
 4. [x] Add an automated generator test suite (initial runtime and DI coverage).
 5. [ ] Test diagnostics and syntax edge cases.
-6. [ ] Test incrementality and model equality.
+6. [x] Test incrementality and model equality.
 7. [ ] Expand consumer examples.
 8. [ ] Document public options and limitations.
 9. [x] Prepare generator distribution and local package verification.
@@ -59,6 +59,7 @@ Swagger UI is available at `/swagger` in the sample's development environment.
 Issue #1 collision detection is implemented on `feature/1-decorator-name-collision`; broader diagnostic and syntax coverage remains open.
 Issue #2 generated field collision handling is implemented on `feature/2-source-field-collision`, with C# 8 compilation and runtime tracing coverage.
 Issue #4 preserves optional parameter metadata and defaults, caller information, and `params` arrays on public generated decorator methods. Parameter declaration forms are selected across the full signature to respect C# ordering; methods implemented explicitly remain callable through the interface.
+Issue #7 adds tracked generator-driver coverage for unchanged input, unrelated edits, and interface changes, alongside the existing model equality tests.
 
 ## Decision log
 
