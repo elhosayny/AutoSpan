@@ -6,6 +6,15 @@ namespace AutoSpan;
 
 internal readonly struct MethodModel : IEquatable<MethodModel>
 {
+    /// <summary>Creates a value model for a method signature and its return behavior.</summary>
+    /// <param name="name">The name to use or analyze.</param>
+    /// <param name="returnType">The formatted return type.</param>
+    /// <param name="isAsync">Whether the return type is a supported asynchronous form.</param>
+    /// <param name="hasResult">Whether the asynchronous return type has a result.</param>
+    /// <param name="returnsVoid">Whether the method returns void.</param>
+    /// <param name="parameters">The method parameters in declaration order.</param>
+    /// <param name="typeParameters">The method type parameter names.</param>
+    /// <param name="constraints">The formatted generic constraints.</param>
     public MethodModel(string name, string returnType, bool isAsync, bool hasResult, bool returnsVoid, ImmutableArray<ParameterModel> parameters, ImmutableArray<string> typeParameters = default, ImmutableArray<string> constraints = default)
     {
         Name = name;
@@ -26,11 +35,16 @@ internal readonly struct MethodModel : IEquatable<MethodModel>
     public ImmutableArray<ParameterModel> Parameters { get; }
     public ImmutableArray<string> TypeParameters { get; }
     public ImmutableArray<string> Constraints { get; }
+    /// <summary>Compares the method signature, return behavior, and ordered collections.</summary>
+    /// <param name="other">The other model to compare.</param>
+    /// <returns>True when the compared values are equal.</returns>
     public bool Equals(MethodModel other) => Name == other.Name && ReturnType == other.ReturnType
         && IsAsync == other.IsAsync && HasResult == other.HasResult && ReturnsVoid == other.ReturnsVoid
         && Parameters.SequenceEqual(other.Parameters) && TypeParameters.SequenceEqual(other.TypeParameters)
         && Constraints.SequenceEqual(other.Constraints);
+    /// <inheritdoc/>
     public override bool Equals(object? obj) => obj is MethodModel other && Equals(other);
+    /// <inheritdoc/>
     public override int GetHashCode()
     {
         int hash = Name.GetHashCode();

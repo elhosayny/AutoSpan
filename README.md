@@ -8,6 +8,8 @@ AutoSpan is a C# source generator that adds distributed tracing to interface-bas
 
 AutoSpan creates spans using `System.Diagnostics.Activity`. An `ActivityListener` or an OpenTelemetry provider is responsible for collecting and exporting them.
 
+See the [documentation site](https://elhosayny.github.io/AutoSpan/) for feature explanations and usage examples. Site maintainers can find update and publishing instructions in [docs/site.md](docs/site.md).
+
 ## Getting started
 
 ### 1. Install AutoSpan

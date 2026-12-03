@@ -5,6 +5,7 @@ using Microsoft.CodeAnalysis;
 
 namespace AutoSpan;
 
+/// <summary>Analyzes tag opt-in and parameter declaration metadata for generated methods.</summary>
 internal static class ParameterAnalyzer
 {
     private const string SpanTagAttributeName = "AutoSpan.SpanTagAttribute";
@@ -13,6 +14,10 @@ internal static class ParameterAnalyzer
     private const string CallerFilePathAttributeName = "System.Runtime.CompilerServices.CallerFilePathAttribute";
     private const string CallerLineNumberAttributeName = "System.Runtime.CompilerServices.CallerLineNumberAttribute";
 
+    /// <summary>Captures parameter declarations and counts invalid tag annotations.</summary>
+    /// <param name="method">The method whose parameters are analyzed.</param>
+    /// <param name="invalidTagCount">Receives the number of invalid tag annotations.</param>
+    /// <returns>Parameter models in declaration order.</returns>
     public static ImmutableArray<ParameterModel> Analyze(IMethodSymbol method, out int invalidTagCount)
     {
         var parameters = ImmutableArray.CreateBuilder<ParameterModel>();
@@ -58,6 +63,9 @@ internal static class ParameterAnalyzer
         return parameters.ToImmutable();
     }
 
+    /// <summary>Selects defaults that must be emitted as attributes to preserve parameter ordering.</summary>
+    /// <param name="method">The method to analyze or render.</param>
+    /// <returns>A flag for each parameter indicating whether its default uses attributes.</returns>
     private static bool[] SelectAttributeDefaults(IMethodSymbol method)
     {
         var result = new bool[method.Parameters.Length];
@@ -82,6 +90,9 @@ internal static class ParameterAnalyzer
         return result;
     }
 
+    /// <summary>Formats a supported caller information attribute, if present.</summary>
+    /// <param name="parameter">The parameter or type parameter to analyze.</param>
+    /// <returns>The formatted attribute, or null when no supported attribute is present.</returns>
     private static string? CallerInfoAttribute(IParameterSymbol parameter)
     {
         foreach (var attribute in parameter.GetAttributes())
@@ -105,6 +116,9 @@ internal static class ParameterAnalyzer
         return null;
     }
 
+    /// <summary>Checks whether a parameter type can be recorded as a span tag.</summary>
+    /// <param name="type">The parameter or symbol type to inspect.</param>
+    /// <returns>True when the type is supported for span tags.</returns>
     private static bool IsSupportedTagType(ITypeSymbol type)
     {
         if (type is INamedTypeSymbol named && named.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T)
