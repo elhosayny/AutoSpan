@@ -7,6 +7,8 @@ using Microsoft.CodeAnalysis.Text;
 
 namespace AutoSpan;
 
+/// <summary>Discovers traced interfaces and generates tracing decorators and dependency injection support.</summary>
+/// <remarks>The incremental pipeline converts symbols to value models before emitting source.</remarks>
 [Generator(LanguageNames.CSharp)]
 public sealed class TracingGenerator : IIncrementalGenerator
 {
@@ -15,6 +17,8 @@ public sealed class TracingGenerator : IIncrementalGenerator
         "Interfaces {0} generate the same decorator '{1}'; rename an interface or move it to a different namespace",
         "AutoSpan", DiagnosticSeverity.Error, isEnabledByDefault: true);
 
+    /// <summary>Registers attribute generation, interface analysis, diagnostics, and source output.</summary>
+    /// <param name="context">The Roslyn context used to configure the incremental pipeline.</param>
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
         context.RegisterPostInitializationOutput(static output =>
@@ -73,6 +77,10 @@ public sealed class TracingGenerator : IIncrementalGenerator
             });
     }
 
+    /// <summary>Determines whether another interface produces the same decorator type.</summary>
+    /// <param name="model">The interface model to process.</param>
+    /// <param name="models">The collected interface models.</param>
+    /// <returns>True when the decorator type collides with another model.</returns>
     private static bool HasCollision(InterfaceModel model, System.Collections.Immutable.ImmutableArray<InterfaceModel> models) =>
         models.Count(other => other.DecoratorType == model.DecoratorType) > 1;
 }

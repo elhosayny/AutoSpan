@@ -1,0 +1,31 @@
+# Features and limitations
+
+## Decorators and spans
+
+For `IOrderService`, AutoSpan generates `TracedOrderService` in the same namespace and with the same accessibility. Its constructor accepts the decorated `IOrderService`.
+
+Each call through the decorator starts an activity named after the interface and method, such as `IOrderService.PlaceOrderAsync`. Its activity source is named after the consumer assembly. Async calls are awaited before the activity ends. Calls directly to the implementation, including its internal calls, bypass the decorator.
+
+If a call throws, AutoSpan sets error status and the `error.type` tag, then rethrows the exception. An activity may be absent when no listener is interested; the service still runs.
+
+## Tags and privacy
+
+AutoSpan exports arguments only when marked with `[SpanTag]`. It never exports exception messages. Use `[SpanTag]` to use the parameter name, or supply a non-empty custom name. Supported types are `string`, `bool`, `int`, `long`, and `double`, including nullable forms. Null values are skipped. Unsupported types and empty custom names produce a compilation error.
+
+Tags are added only when an activity exists and requests all data. Choose values carefully: your tracing provider may export them.
+
+## Dependency injection
+
+`AddAutoSpan()` wraps unkeyed registrations of annotated interfaces that exist when it is called. It preserves their ordering and lifetimes, leaves keyed registrations untouched, and ignores repeated calls. Register services first. Microsoft.Extensions.DependencyInjection with keyed-service support is required.
+
+## Supported signatures
+
+Interfaces must be top-level, non-generic, and have no inherited interfaces. They may contain instance methods with by-value parameters and non-ref returns, including generic methods with C# 8-compatible constraints. Synchronous values, `void`, `Task`, `Task<T>`, `ValueTask`, and `ValueTask<T>` are supported.
+
+Properties, events, static methods, and other unsupported forms produce a compilation error. A generic method type parameter cannot have the generated decorator's name. Interfaces in the same namespace must produce distinct decorator names; for example, `IOrder` and `Order` conflict.
+
+Public decorator methods preserve optional defaults and `params` arrays. A method named like its decorator is implemented explicitly and must be called through the interface.
+
+## Requirements
+
+The consumer must provide the `System.Diagnostics.Activity` APIs used by generated code. The generated code is compatible with C# 8; the project building AutoSpan itself uses a newer SDK. AutoSpan creates activities but does not install a listener or configure an exporter.

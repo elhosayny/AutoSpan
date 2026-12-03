@@ -22,19 +22,19 @@ The solution includes the generator, tests, and samples. To try the Web API samp
 
 ## Code style
 
-Enable the repository's pre-commit hook once per clone:
+Before opening a pull request, check the library project's formatting and style:
 
 ```sh
-git config core.hooksPath .githooks
+dotnet format src/AutoSpan/AutoSpan.csproj --verify-no-changes --severity warn
 ```
 
-The hook checks the library project in the working tree with `dotnet format` and blocks a commit if formatting or style changes are needed. It does not check the samples or test project, or modify or stage files. It checks the current working tree, including unstaged changes; review and stage your changes before committing. To apply formatting and remove unused imports in the library, run:
+To apply formatting and remove unused imports in the library, run:
 
 ```sh
 dotnet format src/AutoSpan/AutoSpan.csproj
 ```
 
-The test project links generator source files with different implicit imports. Checking those files in the test project can incorrectly remove imports needed by the generator. Review the resulting changes before staging them. The .NET SDK and any packages needed to restore the library must be available when committing.
+The test project links generator source files with different implicit imports. Checking those files in the test project can incorrectly remove imports needed by the generator. Review the resulting changes before staging them.
 
 ## Working on the generator
 
@@ -48,7 +48,7 @@ The test project links generator source files with different implicit imports. C
 ## Submit a pull request
 
 1. Fork the repository, create a branch, and make a focused change.
-2. Run the build and tests above. If you cannot run a relevant check, explain why in the pull request.
+2. Run the build, tests, and code style check above. If you cannot run a relevant check, explain why in the pull request.
 3. Open a pull request describing the problem, your changes, and how you tested them. Link the related issue when available.
 4. Respond to review feedback and update the pull request as needed.
 

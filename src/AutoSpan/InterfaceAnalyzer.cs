@@ -8,6 +8,7 @@ using Microsoft.CodeAnalysis;
 
 namespace AutoSpan;
 
+/// <summary>Converts a traced interface symbol into a value-only model for incremental generation.</summary>
 internal static class InterfaceAnalyzer
 {
     private const string TaskTypeName = "System.Threading.Tasks.Task";
@@ -15,6 +16,9 @@ internal static class InterfaceAnalyzer
     private const string ValueTaskTypeName = "System.Threading.Tasks.ValueTask";
     private const string GenericValueTaskTypeName = "System.Threading.Tasks.ValueTask<TResult>";
 
+    /// <summary>Validates an interface and captures the values needed for generation.</summary>
+    /// <param name="symbol">The interface symbol to analyze.</param>
+    /// <returns>A value model describing the interface and its supported methods.</returns>
     public static InterfaceModel Analyze(INamedTypeSymbol symbol)
     {
         string fullName = symbol.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
@@ -59,11 +63,17 @@ internal static class InterfaceAnalyzer
             symbol.DeclaredAccessibility == Accessibility.Public ? "public" : "internal", supported, invalidTagCount, methods.ToImmutable());
     }
 
+    /// <summary>Detects constraints that cannot be emitted for the supported C# language version.</summary>
+    /// <param name="parameter">The parameter or type parameter to analyze.</param>
+    /// <returns>True when the parameter uses an unsupported constraint.</returns>
     private static bool HasUnsupportedConstraints(ITypeParameterSymbol parameter) =>
         parameter.DeclaringSyntaxReferences.Any(reference => reference.GetSyntax().Parent is Microsoft.CodeAnalysis.CSharp.Syntax.MethodDeclarationSyntax method
             && method.ConstraintClauses.Any(clause => clause.Name.Identifier.ValueText == parameter.Name
                 && clause.Constraints.Any(constraint => constraint.ToString().StartsWith("allows ", StringComparison.Ordinal))));
 
+    /// <summary>Formats the supported constraints of a method type parameter.</summary>
+    /// <param name="parameter">The parameter or type parameter to analyze.</param>
+    /// <returns>The formatted constraint clause, or an empty string when there is none.</returns>
     private static string Constraint(ITypeParameterSymbol parameter)
     {
         var constraints = new List<string>();

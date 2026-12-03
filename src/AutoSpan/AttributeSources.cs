@@ -7,6 +7,7 @@ internal static class AttributeSources
     public const string Traced = Header + """
     namespace AutoSpan
     {
+        /// <summary>Generates a tracing decorator for this interface.</summary>
         [global::System.AttributeUsage(
             global::System.AttributeTargets.Interface,
             Inherited = false)]
@@ -19,13 +20,18 @@ internal static class AttributeSources
     public const string SpanTag = Header + """
     namespace AutoSpan
     {
+        /// <summary>Opts a parameter into being recorded as an activity tag.</summary>
+        /// <remarks>Tags are recorded only when an activity requests all data. Null values are skipped.</remarks>
         [global::System.AttributeUsage(
             global::System.AttributeTargets.Parameter,
             Inherited = false)]
         internal sealed class SpanTagAttribute : global::System.Attribute
         {
+            /// <summary>Uses the parameter name as the tag name.</summary>
             public SpanTagAttribute() { }
 
+            /// <summary>Uses the specified tag name.</summary>
+            /// <param name="name">A non-empty activity tag name.</param>
             public SpanTagAttribute(string name) { }
         }
     }

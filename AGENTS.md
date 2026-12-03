@@ -82,7 +82,7 @@ Keep each declared type in its own file. Keep the incremental pipeline in Tracin
 
 Always use braces for `if` and `else` bodies, including single statements, and for `switch` statements.
 
-The optional pre-commit hook in `.githooks` verifies library formatting and unused imports; installation and formatting commands are documented in `CONTRIBUTING.md`.
+Run the library formatting and style check before opening a pull request, as documented in `CONTRIBUTING.md`.
 
 ## End-of-task rule
 

@@ -1,0 +1,12 @@
+{
+  "build": {
+    "content": [{ "files": ["**/*.md", "toc.yml"], "exclude": ["_site/**"] }],
+    "dest": "_site",
+    "template": ["default", "modern"],
+    "globalMetadata": {
+      "_appTitle": "AutoSpan",
+      "_appName": "AutoSpan",
+      "_enableSearch": true
+    }
+  }
+}

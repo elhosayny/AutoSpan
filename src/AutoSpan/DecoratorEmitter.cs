@@ -4,11 +4,21 @@ using Microsoft.CodeAnalysis.CSharp;
 
 namespace AutoSpan;
 
+/// <summary>Renders a decorator or an explicit compilation error from an analyzed interface.</summary>
 internal static class DecoratorEmitter
 {
+    /// <summary>Escapes an identifier for use in generated C#.</summary>
+    /// <param name="name">The name to use or analyze.</param>
+    /// <returns>The escaped identifier.</returns>
     private static string Id(string name) => "@" + name;
+    /// <summary>Formats a string as a C# literal.</summary>
+    /// <param name="value">The value to format.</param>
+    /// <returns>The formatted C# string literal.</returns>
     private static string Literal(string value) => SymbolDisplay.FormatLiteral(value, true);
 
+    /// <summary>Renders the decorator source and any signature or tag errors.</summary>
+    /// <param name="model">The interface model to process.</param>
+    /// <returns>The generated source text.</returns>
     public static string Emit(InterfaceModel model)
     {
         var source = new SourceWriter();
@@ -42,17 +52,23 @@ internal static class DecoratorEmitter
         return source.ToString();
     }
 
+    /// <summary>Writes the decorator type, its fields, constructor, and methods.</summary>
+    /// <param name="source">The writer receiving the generated source.</param>
+    /// <param name="model">The interface model to process.</param>
     private static void WriteDecorator(SourceWriter source, InterfaceModel model)
     {
         string className = Id(model.ClassName);
         string sourceName = UniqueMemberName(model, "Source");
         string innerName = UniqueMemberName(model, "_inner");
+        source.WriteLine("/// <summary>Wraps a service and creates an activity for each method call.</summary>");
         source.WriteLine($"{model.Accessibility} sealed class {className} : {model.FullName}");
         source.WriteLine("{");
         source.Indent();
         source.WriteLine($"private static readonly global::System.Diagnostics.ActivitySource {sourceName} = new global::System.Diagnostics.ActivitySource({Literal(model.AssemblyName)});");
         source.WriteLine($"private readonly {model.FullName} {innerName};");
         source.WriteLine();
+        source.WriteLine("/// <summary>Creates a tracing decorator for the specified service.</summary>");
+        source.WriteLine("/// <param name=\"inner\">The service to decorate.</param>");
         source.WriteLine($"public {className}({model.FullName} inner)");
         source.WriteLine("{");
         source.Indent();
@@ -69,6 +85,12 @@ internal static class DecoratorEmitter
         source.WriteLine("}");
     }
 
+    /// <summary>Writes a forwarding method with activity, tag, and exception handling.</summary>
+    /// <param name="source">The writer receiving the generated source.</param>
+    /// <param name="method">The method to analyze or render.</param>
+    /// <param name="model">The interface model to process.</param>
+    /// <param name="sourceName">The generated activity source field name.</param>
+    /// <param name="innerName">The generated wrapped-service field name.</param>
     private static void WriteMethod(SourceWriter source, MethodModel method, InterfaceModel model, string sourceName, string innerName)
     {
         bool explicitImplementation = method.Name == model.ClassName;
@@ -90,6 +112,7 @@ internal static class DecoratorEmitter
         source.WriteLine();
         string accessibility = explicitImplementation ? "" : "public ";
         string qualifier = explicitImplementation ? model.FullName + "." : "";
+        source.WriteLine("/// <inheritdoc/>");
         source.WriteLine($"{accessibility}{asyncModifier}{method.ReturnType} {qualifier}{Id(method.Name)}{typeArguments}({parameters})");
         if (!explicitImplementation)
         {
@@ -160,6 +183,10 @@ internal static class DecoratorEmitter
         source.WriteLine("}");
     }
 
+    /// <summary>Finds a local name that does not collide with method parameters or type parameters.</summary>
+    /// <param name="method">The method to analyze or render.</param>
+    /// <param name="name">The name to use or analyze.</param>
+    /// <returns>A local name that does not collide with method parameters or type parameters.</returns>
     private static string UniqueName(MethodModel method, string name)
     {
         while (method.Parameters.Any(parameter => parameter.Name == name) || method.TypeParameters.Contains(name))
@@ -170,6 +197,10 @@ internal static class DecoratorEmitter
         return name;
     }
 
+    /// <summary>Finds a field name that does not collide with the decorator or its methods.</summary>
+    /// <param name="model">The interface model to process.</param>
+    /// <param name="name">The name to use or analyze.</param>
+    /// <returns>A field name that does not collide with the decorator or its methods.</returns>
     private static string UniqueMemberName(InterfaceModel model, string name)
     {
         while (name == model.ClassName || model.Methods.Any(method => method.Name == name))

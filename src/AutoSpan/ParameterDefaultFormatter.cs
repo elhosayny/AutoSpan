@@ -6,6 +6,9 @@ namespace AutoSpan;
 
 internal static class ParameterDefaultFormatter
 {
+    /// <summary>Formats an explicit parameter default as a C# expression.</summary>
+    /// <param name="parameter">The parameter or type parameter to analyze.</param>
+    /// <returns>A C# expression representing the default.</returns>
     public static string DefaultValue(IParameterSymbol parameter)
     {
         object? value = parameter.ExplicitDefaultValue;
@@ -85,6 +88,9 @@ internal static class ParameterDefaultFormatter
         return type.TypeKind == TypeKind.Enum ? "(" + SymbolTypeName.Format(type) + ")(" + literal + ")" : literal;
     }
 
+    /// <summary>Formats a parameter default as an attribute declaration.</summary>
+    /// <param name="parameter">The parameter or type parameter to analyze.</param>
+    /// <returns>The formatted attribute declaration.</returns>
     public static string DefaultAttribute(IParameterSymbol parameter)
     {
         const string optional = "global::System.Runtime.InteropServices.Optional, ";
