@@ -34,7 +34,7 @@ jobs:
       - name: Build documentation
         run: dotnet docfx site/docfx.json --warningsAsErrors
       - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v4
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: site/_site
       - id: deployment
