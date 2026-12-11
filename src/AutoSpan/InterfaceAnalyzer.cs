@@ -18,8 +18,8 @@ internal static class InterfaceAnalyzer
 
     /// <summary>Validates an interface and captures the values needed for generation.</summary>
     /// <param name="symbol">The interface symbol to analyze.</param>
-    /// <returns>A value model describing the interface and its supported methods.</returns>
-    public static InterfaceModel Analyze(INamedTypeSymbol symbol)
+    /// <returns>The value model and any diagnostics found during analysis.</returns>
+    public static InterfaceAnalysis Analyze(INamedTypeSymbol symbol)
     {
         string fullName = symbol.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
         string name = symbol.Name;
@@ -27,22 +27,67 @@ internal static class InterfaceAnalyzer
             ? name.Substring(1) : name);
         string namespaceName = symbol.ContainingNamespace.IsGlobalNamespace ? "" : symbol.ContainingNamespace.ToDisplayString();
 
-        bool supported = symbol.ContainingType is null && symbol.Arity == 0 && symbol.AllInterfaces.Length == 0
-            && symbol.GetMembers().All(member => member is IMethodSymbol method
-                && method.MethodKind == MethodKind.Ordinary && !method.IsStatic
-                && !method.ReturnsByRef && !method.ReturnsByRefReadonly
-                && method.Parameters.All(parameter => parameter.RefKind == RefKind.None)
-                && method.TypeParameters.All(parameter => parameter.Name != className && !HasUnsupportedConstraints(parameter)));
-
-        int invalidTagCount = 0;
+        var diagnostics = ImmutableArray.CreateBuilder<GeneratorDiagnostic>();
         var methods = ImmutableArray.CreateBuilder<MethodModel>();
+        string? interfaceRemedy = symbol.ContainingType != null ? "move it to namespace scope"
+            : symbol.Arity != 0 ? "use a non-generic interface"
+            : symbol.AllInterfaces.Length != 0 ? "declare the traced methods on an interface without base interfaces"
+            : null;
 
-        if (supported)
+        if (interfaceRemedy != null)
         {
-            foreach (var method in symbol.GetMembers().OfType<IMethodSymbol>())
+            diagnostics.Add(new GeneratorDiagnostic("AS0002", name, interfaceRemedy, SourceLocation(symbol)));
+        }
+        else
+        {
+            foreach (var member in symbol.GetMembers())
             {
-                var parameters = ParameterAnalyzer.Analyze(method, out int methodInvalidTagCount);
-                invalidTagCount += methodInvalidTagCount;
+                if (member is IMethodSymbol accessor && accessor.AssociatedSymbol != null)
+                {
+                    continue;
+                }
+
+                if (member is not IMethodSymbol method || method.MethodKind != MethodKind.Ordinary)
+                {
+                    diagnostics.Add(new GeneratorDiagnostic("AS0003", member.Name,
+                        "use an ordinary instance method instead", SourceLocation(member)));
+                    continue;
+                }
+
+                if (method.IsStatic || method.ReturnsByRef || method.ReturnsByRefReadonly)
+                {
+                    diagnostics.Add(new GeneratorDiagnostic("AS0003", method.Name,
+                        method.IsStatic ? "use an instance method" : "return by value instead of by reference", SourceLocation(method)));
+                    continue;
+                }
+
+                int diagnosticCount = diagnostics.Count;
+                foreach (var parameter in method.Parameters.Where(parameter => parameter.RefKind != RefKind.None))
+                {
+                    diagnostics.Add(new GeneratorDiagnostic("AS0003", parameter.Name,
+                        "pass this parameter by value", SourceLocation(parameter)));
+                }
+
+                foreach (var parameter in method.TypeParameters)
+                {
+                    if (parameter.Name == className)
+                    {
+                        diagnostics.Add(new GeneratorDiagnostic("AS0003", parameter.Name,
+                            "rename this type parameter so it does not match the generated decorator name", SourceLocation(parameter)));
+                    }
+                    else if (HasUnsupportedConstraints(parameter))
+                    {
+                        diagnostics.Add(new GeneratorDiagnostic("AS0003", parameter.Name,
+                            "use constraints that are supported in C# 8", SourceLocation(parameter)));
+                    }
+                }
+
+                if (diagnosticCount != diagnostics.Count)
+                {
+                    continue;
+                }
+
+                var parameters = ParameterAnalyzer.Analyze(method, diagnostics);
 
                 var namedType = method.ReturnType as INamedTypeSymbol;
                 string definition = namedType?.OriginalDefinition.ToDisplayString() ?? "";
@@ -59,9 +104,15 @@ internal static class InterfaceAnalyzer
         using var hash = SHA256.Create();
         string hint = "AutoSpan." + BitConverter.ToString(hash.ComputeHash(Encoding.UTF8.GetBytes(fullName))).Replace("-", "") + ".g.cs";
 
-        return new InterfaceModel(hint, fullName, name, className, namespaceName, symbol.ContainingAssembly.Name,
-            symbol.DeclaredAccessibility == Accessibility.Public ? "public" : "internal", supported, invalidTagCount, methods.ToImmutable());
+        bool supported = diagnostics.Count == 0;
+        var model = new InterfaceModel(hint, fullName, name, className, namespaceName, symbol.ContainingAssembly.Name,
+            symbol.DeclaredAccessibility == Accessibility.Public ? "public" : "internal", supported,
+            supported ? methods.ToImmutable() : ImmutableArray<MethodModel>.Empty);
+        return new InterfaceAnalysis(model, diagnostics.ToImmutable());
     }
+
+    /// <summary>Finds the first source declaration for a symbol.</summary>
+    private static Location? SourceLocation(ISymbol symbol) => symbol.Locations.FirstOrDefault(location => location.IsInSource);
 
     /// <summary>Detects constraints that cannot be emitted for the supported C# language version.</summary>
     /// <param name="parameter">The parameter or type parameter to analyze.</param>

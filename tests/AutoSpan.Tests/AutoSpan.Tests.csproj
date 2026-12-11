@@ -22,7 +22,9 @@
     <Compile Include="../../src/AutoSpan/ParameterModel.cs" Link="GeneratorModels/ParameterModel.cs" />
     <Compile Include="../../src/AutoSpan/SourceWriter.cs" Link="GeneratorModels/SourceWriter.cs" />
     <Compile Include="../../src/AutoSpan/AttributeSources.cs" Link="GeneratorModels/AttributeSources.cs" />
+    <Compile Include="../../src/AutoSpan/GeneratorDiagnostic.cs" Link="Generator/GeneratorDiagnostic.cs" />
     <Compile Include="../../src/AutoSpan/TracingGenerator.cs" Link="Generator/TracingGenerator.cs" />
+    <Compile Include="../../src/AutoSpan/InterfaceAnalysis.cs" Link="Generator/InterfaceAnalysis.cs" />
     <Compile Include="../../src/AutoSpan/InterfaceAnalyzer.cs" Link="Generator/InterfaceAnalyzer.cs" />
     <Compile Include="../../src/AutoSpan/ParameterAnalyzer.cs" Link="Generator/ParameterAnalyzer.cs" />
     <Compile Include="../../src/AutoSpan/ParameterDefaultFormatter.cs" Link="Generator/ParameterDefaultFormatter.cs" />

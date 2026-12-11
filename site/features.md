@@ -54,3 +54,14 @@ Public decorator methods preserve optional defaults and `params` arrays. A metho
 ## Requirements
 
 The consumer must provide the `System.Diagnostics.Activity` APIs used by generated code. The generated code is compatible with C# 8; the project building AutoSpan itself uses a newer SDK. AutoSpan creates activities but does not install a listener or configure an exporter.
+
+## Generator diagnostics
+
+| ID | Meaning | How to fix it |
+| --- | --- | --- |
+| AS0001 | Multiple interfaces produce the same decorator name. | Rename an interface or move it to a different namespace. |
+| AS0002 | The traced interface is nested, generic, or inherits an interface. | Use a top-level, non-generic interface without base interfaces. |
+| AS0003 | A traced member or parameter cannot be emitted. | Follow the diagnostic at the offending declaration: for example, use an instance method, pass parameters by value, or use C# 8-compatible constraints. |
+| AS0004 | A `[SpanTag]` annotates an unsupported parameter type or has an empty name. | Use a supported type and a non-empty name (or omit the name), or remove the annotation. |
+
+AutoSpan reports AS0002–AS0004 at the original declaration or attribute rather than in a generated file. It skips the decorator and DI registration for the invalid interface; other valid interfaces can still be generated.

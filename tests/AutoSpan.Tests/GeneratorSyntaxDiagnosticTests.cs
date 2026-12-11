@@ -42,36 +42,65 @@ public sealed class GeneratorSyntaxDiagnosticTests
     }
 
     [Theory]
-    [InlineData("[Traced] public interface IExample<T> { void M(); }")]
-    [InlineData("public interface IBase { void M(); } [Traced] public interface IExample : IBase { }")]
-    [InlineData("public class Container { [Traced] public interface IExample { void M(); } }")]
-    [InlineData("[Traced] public interface IExample { int Value { get; } }")]
-    [InlineData("[Traced] public interface IExample { event System.Action Changed; }")]
-    [InlineData("[Traced] public interface IExample { static void M() { } }")]
-    [InlineData("[Traced] public interface IExample { void M(out int value); }")]
-    [InlineData("[Traced] public interface IExample { ref readonly int M(); }")]
-    public void UnsupportedInterfacesProduceExplicitError(string declaration)
+    [InlineData("[Traced] public interface IExample<T> { void M(); }", "AS0002", "IExample", "non-generic")]
+    [InlineData("public interface IBase { void M(); } [Traced] public interface IExample : IBase { }", "AS0002", "IExample", "without base interfaces")]
+    [InlineData("public class Container { [Traced] public interface IExample { void M(); } }", "AS0002", "IExample", "namespace scope")]
+    [InlineData("[Traced] public interface IExample { int Value { get; } }", "AS0003", "Value", "ordinary instance method")]
+    [InlineData("[Traced] public interface IExample { event System.Action Changed; }", "AS0003", "Changed", "ordinary instance method")]
+    [InlineData("[Traced] public interface IExample { static void M() { } }", "AS0003", "M", "use an instance method")]
+    [InlineData("[Traced] public interface IExample { void M(out int value); }", "AS0003", "value", "pass this parameter by value")]
+    [InlineData("[Traced] public interface IExample { ref readonly int M(); }", "AS0003", "M", "return by value")]
+    public void UnsupportedInterfacesReportSourceDiagnostics(string declaration, string id, string identifier, string remedy)
     {
-        var (_, compilation) = Run("using AutoSpan; " + declaration);
-        var errors = compilation.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error).ToArray();
-        var error = Assert.Single(errors);
-        Assert.Equal("CS1029", error.Id);
-        Assert.Contains("AutoSpan supports non-generic top-level interfaces", error.GetMessage());
+        var (driver, compilation) = Run("using AutoSpan; " + declaration);
+        var error = Assert.Single(driver.GetRunResult().Diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+        Assert.Equal(id, error.Id);
+        Assert.Contains(remedy, error.GetMessage());
+        AssertSourceLocation(error, identifier);
+        Assert.Null(compilation.GetTypeByMetadataName("TracedExample"));
+        Assert.Empty(compilation.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error));
     }
 
     [Theory]
-    [InlineData("[SpanTag] decimal value")]
-    [InlineData("[SpanTag] object value")]
-    [InlineData("[SpanTag] int[] value")]
-    [InlineData("[SpanTag(\"\")] string value")]
-    [InlineData("[SpanTag(null)] string value")]
-    public void InvalidTagsProduceExplicitError(string parameter)
+    [InlineData("[SpanTag] decimal value", "nullable supported type")]
+    [InlineData("[SpanTag] object value", "nullable supported type")]
+    [InlineData("[SpanTag] int[] value", "nullable supported type")]
+    [InlineData("[SpanTag(\"\")] string value", "non-empty tag name")]
+    [InlineData("[SpanTag(null)] string value", "non-empty tag name")]
+    public void InvalidTagsReportSourceDiagnostics(string parameter, string remedy)
     {
-        var (_, compilation) = Run("using AutoSpan; [Traced] public interface IExample { void M(" + parameter + "); }");
-        var errors = compilation.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error).ToArray();
-        var error = Assert.Single(errors);
-        Assert.Equal("CS1029", error.Id);
-        Assert.Contains("AutoSpan SpanTag requires a supported parameter type and a non-empty tag name", error.GetMessage());
+        var (driver, compilation) = Run("using AutoSpan; [Traced] public interface IExample { void M(" + parameter + "); }");
+        var error = Assert.Single(driver.GetRunResult().Diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+        Assert.Equal("AS0004", error.Id);
+        Assert.Contains(remedy, error.GetMessage());
+        AssertSourceLocation(error, parameter.Substring(1, parameter.IndexOf(']') - 1));
+        Assert.Null(compilation.GetTypeByMetadataName("TracedExample"));
+        Assert.Empty(compilation.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error));
+    }
+
+    [Fact]
+    public void InvalidInterfaceDoesNotBlockValidDecoratorOrGenerateInvalidDiRegistration()
+    {
+        const string source = """
+            using AutoSpan;
+            [Traced] public interface IInvalid { void M([SpanTag] object value); }
+            [Traced] public interface IValid { void M(); }
+            """;
+        var (driver, compilation) = Run(source);
+        Assert.Equal("AS0004", Assert.Single(driver.GetRunResult().Diagnostics).Id);
+        Assert.Null(compilation.GetTypeByMetadataName("TracedInvalid"));
+        Assert.NotNull(compilation.GetTypeByMetadataName("TracedValid"));
+        var registrations = Assert.Single(driver.GetRunResult().GeneratedTrees, tree => tree.FilePath.EndsWith("AutoSpan.DependencyInjection.g.cs"));
+        Assert.DoesNotContain("IInvalid", registrations.ToString());
+        Assert.Contains("IValid", registrations.ToString());
+        Assert.Empty(compilation.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error));
+    }
+
+    private static void AssertSourceLocation(Diagnostic diagnostic, string text)
+    {
+        Assert.True(diagnostic.Location.IsInSource);
+        Assert.Equal("Consumer.cs", diagnostic.Location.GetLineSpan().Path);
+        Assert.Equal(text, diagnostic.Location.SourceTree!.GetText().ToString(diagnostic.Location.SourceSpan));
     }
 
     [Fact]
@@ -99,7 +128,7 @@ public sealed class GeneratorSyntaxDiagnosticTests
         var options = new CSharpParseOptions(LanguageVersion.CSharp8);
         var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator)
             .Select(path => MetadataReference.CreateFromFile(path));
-        var compilation = CSharpCompilation.Create("SyntaxConsumer", new[] { CSharpSyntaxTree.ParseText(source, options) }, references,
+        var compilation = CSharpCompilation.Create("SyntaxConsumer", new[] { CSharpSyntaxTree.ParseText(source, options, path: "Consumer.cs") }, references,
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
         GeneratorDriver driver = CSharpGeneratorDriver.Create(new[] { new TracingGenerator().AsSourceGenerator() }, parseOptions: options);
         driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out var output, out _);

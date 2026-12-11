@@ -16,10 +16,9 @@ internal readonly struct InterfaceModel : IEquatable<InterfaceModel>
     /// <param name="assemblyName">The name of the consumer assembly.</param>
     /// <param name="accessibility">The accessibility of the decorator.</param>
     /// <param name="supported">Whether the interface has a supported shape.</param>
-    /// <param name="invalidTagCount">The number of invalid tag annotations.</param>
     /// <param name="methods">The interface methods in declaration order.</param>
     public InterfaceModel(string hint, string fullName, string name, string className, string namespaceName,
-        string assemblyName, string accessibility, bool supported, int invalidTagCount, ImmutableArray<MethodModel> methods)
+        string assemblyName, string accessibility, bool supported, ImmutableArray<MethodModel> methods)
     {
         Hint = hint;
         FullName = fullName;
@@ -29,7 +28,6 @@ internal readonly struct InterfaceModel : IEquatable<InterfaceModel>
         AssemblyName = assemblyName;
         Accessibility = accessibility;
         Supported = supported;
-        InvalidTagCount = invalidTagCount;
         Methods = methods;
     }
 
@@ -41,7 +39,6 @@ internal readonly struct InterfaceModel : IEquatable<InterfaceModel>
     public string AssemblyName { get; }
     public string Accessibility { get; }
     public bool Supported { get; }
-    public int InvalidTagCount { get; }
     public ImmutableArray<MethodModel> Methods { get; }
     public string ServiceType => Supported ? FullName : "";
     public string DecoratorType => "global::" + (NamespaceName.Length == 0 ? "" : NamespaceName + ".") + "@" + ClassName;
@@ -51,7 +48,7 @@ internal readonly struct InterfaceModel : IEquatable<InterfaceModel>
     /// <returns>True when the compared values are equal.</returns>
     public bool Equals(InterfaceModel other) => Hint == other.Hint && FullName == other.FullName && Name == other.Name
         && ClassName == other.ClassName && NamespaceName == other.NamespaceName && AssemblyName == other.AssemblyName
-        && Accessibility == other.Accessibility && Supported == other.Supported && InvalidTagCount == other.InvalidTagCount
+        && Accessibility == other.Accessibility && Supported == other.Supported
         && Methods.SequenceEqual(other.Methods);
     /// <inheritdoc/>
     public override bool Equals(object? obj) => obj is InterfaceModel other && Equals(other);
