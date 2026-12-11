@@ -14,6 +14,23 @@ AutoSpan exports arguments only when marked with `[SpanTag]`. It never exports e
 
 Tags are added only when an activity exists and requests all data. Choose values carefully: your tracing provider may export them.
 
+## Activity names
+
+The default activity name is `InterfaceName.MethodName`. To override it for one method, add `[SpanName("name")]` to its declaration on a `[Traced]` interface:
+
+```csharp
+[Traced]
+public interface IOrderService
+{
+    [SpanName("order.lookup")]
+    Task<Order> GetAsync(int id);
+
+    void Cancel(int id);
+}
+```
+
+The first method produces `order.lookup`; the second still produces `IOrderService.Cancel`. A name is a compile-time constant and is used as supplied. Null, empty, and whitespace-only names are rejected with `AS0005`. Use low-cardinality names and never include secrets or customer identifiers. This changes neither the activity source (still the consumer assembly name) nor which arguments are exported as tags.
+
 ## Dependency injection
 
 `AddAutoSpan()` wraps unkeyed registrations of annotated interfaces that exist when it is called. It preserves their ordering and lifetimes, leaves keyed registrations untouched, and ignores repeated calls. Register services first. Microsoft.Extensions.DependencyInjection with keyed-service support is required.
@@ -63,5 +80,6 @@ The consumer must provide the `System.Diagnostics.Activity` APIs used by generat
 | AS0002 | The traced interface is nested, generic, or inherits an interface. | Use a top-level, non-generic interface without base interfaces. |
 | AS0003 | A traced member or parameter cannot be emitted. | Follow the diagnostic at the offending declaration: for example, use an instance method, pass parameters by value, or use C# 8-compatible constraints. |
 | AS0004 | A `[SpanTag]` annotates an unsupported parameter type or has an empty name. | Use a supported type and a non-empty name (or omit the name), or remove the annotation. |
+| AS0005 | A `[SpanName]` is null, empty, or whitespace-only. | Supply a name or omit the annotation to use the default. |
 
-AutoSpan reports AS0002–AS0004 at the original declaration or attribute rather than in a generated file. It skips the decorator and DI registration for the invalid interface; other valid interfaces can still be generated.
+AutoSpan reports AS0002–AS0005 at the original declaration or attribute rather than in a generated file. It skips the decorator and DI registration for the invalid interface; other valid interfaces can still be generated.

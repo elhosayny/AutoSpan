@@ -96,6 +96,21 @@ public sealed class GeneratorSyntaxDiagnosticTests
         Assert.Empty(compilation.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error));
     }
 
+    [Theory]
+    [InlineData("null")]
+    [InlineData("\"\"")]
+    [InlineData("\" \t \"")]
+    public void InvalidActivityNamesReportSourceDiagnostics(string literal)
+    {
+        string attribute = "[SpanName(" + literal + ")]";
+        var (driver, compilation) = Run("using AutoSpan; [Traced] public interface IExample { " + attribute + " void M(); }");
+        var error = Assert.Single(driver.GetRunResult().Diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+        Assert.Equal("AS0005", error.Id);
+        Assert.Contains("non-empty, non-whitespace activity name", error.GetMessage());
+        AssertSourceLocation(error, attribute.Substring(1, attribute.Length - 2));
+        Assert.Null(compilation.GetTypeByMetadataName("TracedExample"));
+    }
+
     private static void AssertSourceLocation(Diagnostic diagnostic, string text)
     {
         Assert.True(diagnostic.Location.IsInSource);

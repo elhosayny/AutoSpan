@@ -15,9 +15,11 @@ internal readonly struct MethodModel : IEquatable<MethodModel>
     /// <param name="parameters">The method parameters in declaration order.</param>
     /// <param name="typeParameters">The method type parameter names.</param>
     /// <param name="constraints">The formatted generic constraints.</param>
-    public MethodModel(string name, string returnType, bool isAsync, bool hasResult, bool returnsVoid, ImmutableArray<ParameterModel> parameters, ImmutableArray<string> typeParameters = default, ImmutableArray<string> constraints = default)
+    /// <param name="activityNameOverride">The custom activity name, or null to use the default.</param>
+    public MethodModel(string name, string returnType, bool isAsync, bool hasResult, bool returnsVoid, ImmutableArray<ParameterModel> parameters, ImmutableArray<string> typeParameters = default, ImmutableArray<string> constraints = default, string? activityNameOverride = null)
     {
         Name = name;
+        ActivityNameOverride = activityNameOverride;
         ReturnType = returnType;
         IsAsync = isAsync;
         HasResult = hasResult;
@@ -28,6 +30,7 @@ internal readonly struct MethodModel : IEquatable<MethodModel>
     }
 
     public string Name { get; }
+    public string? ActivityNameOverride { get; }
     public string ReturnType { get; }
     public bool IsAsync { get; }
     public bool HasResult { get; }
@@ -38,7 +41,8 @@ internal readonly struct MethodModel : IEquatable<MethodModel>
     /// <summary>Compares the method signature, return behavior, and ordered collections.</summary>
     /// <param name="other">The other model to compare.</param>
     /// <returns>True when the compared values are equal.</returns>
-    public bool Equals(MethodModel other) => Name == other.Name && ReturnType == other.ReturnType
+    public bool Equals(MethodModel other) => Name == other.Name && ActivityNameOverride == other.ActivityNameOverride
+        && ReturnType == other.ReturnType
         && IsAsync == other.IsAsync && HasResult == other.HasResult && ReturnsVoid == other.ReturnsVoid
         && Parameters.SequenceEqual(other.Parameters) && TypeParameters.SequenceEqual(other.TypeParameters)
         && Constraints.SequenceEqual(other.Constraints);
@@ -47,7 +51,7 @@ internal readonly struct MethodModel : IEquatable<MethodModel>
     /// <inheritdoc/>
     public override int GetHashCode()
     {
-        int hash = Name.GetHashCode();
+        int hash = unchecked(Name.GetHashCode() * 397 ^ (ActivityNameOverride?.GetHashCode() ?? 0));
         foreach (var parameter in Parameters)
         {
             hash = unchecked(hash * 397 ^ parameter.GetHashCode());
