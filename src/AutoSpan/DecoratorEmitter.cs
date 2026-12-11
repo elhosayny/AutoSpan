@@ -4,7 +4,7 @@ using Microsoft.CodeAnalysis.CSharp;
 
 namespace AutoSpan;
 
-/// <summary>Renders a decorator or an explicit compilation error from an analyzed interface.</summary>
+/// <summary>Renders a decorator from a supported interface.</summary>
 internal static class DecoratorEmitter
 {
     /// <summary>Escapes an identifier for use in generated C#.</summary>
@@ -16,7 +16,7 @@ internal static class DecoratorEmitter
     /// <returns>The formatted C# string literal.</returns>
     private static string Literal(string value) => SymbolDisplay.FormatLiteral(value, true);
 
-    /// <summary>Renders the decorator source and any signature or tag errors.</summary>
+    /// <summary>Renders the decorator source.</summary>
     /// <param name="model">The interface model to process.</param>
     /// <returns>The generated source text.</returns>
     public static string Emit(InterfaceModel model)
@@ -30,19 +30,7 @@ internal static class DecoratorEmitter
             source.Indent();
         }
 
-        if (!model.Supported)
-        {
-            source.WriteDirective("#error AutoSpan supports non-generic top-level interfaces without inheritance, containing instance methods with by-value parameters, non-ref returns and C# 8-compatible generic constraints. Method type parameters cannot have the decorator's name.");
-        }
-        else
-        {
-            for (int i = 0; i < model.InvalidTagCount; i++)
-            {
-                source.WriteDirective("#error AutoSpan SpanTag requires a supported parameter type and a non-empty tag name.");
-            }
-
-            WriteDecorator(source, model);
-        }
+        WriteDecorator(source, model);
 
         if (model.NamespaceName.Length != 0)
         {

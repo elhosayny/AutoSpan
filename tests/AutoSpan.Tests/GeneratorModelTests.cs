@@ -59,5 +59,5 @@ public sealed class GeneratorModelTests
         new MethodModel(method, "void", false, false, true, ImmutableArray.Create(new ParameterModel("value", type, tag)))));
 
     private static InterfaceModel Interface(ImmutableArray<MethodModel> methods) =>
-        new("hint", "global::IOrder", "IOrder", "TracedOrder", "", "Example", "public", true, 0, methods);
+        new("hint", "global::IOrder", "IOrder", "TracedOrder", "", "Example", "public", true, methods);
 }

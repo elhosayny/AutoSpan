@@ -33,14 +33,16 @@ public sealed class IncrementalGeneratorTests
         Assert.DoesNotContain(".Message", original);
 
         driver = Run(driver, compilation);
-        AssertReasons(driver, "AutoSpan.Interfaces", IncrementalStepRunReason.Unchanged);
+        AssertReasons(driver, "AutoSpan.Analysis", IncrementalStepRunReason.Unchanged);
+        AssertReasons(driver, "AutoSpan.Interfaces", IncrementalStepRunReason.Cached);
         AssertReasons(driver, "AutoSpan.Output", IncrementalStepRunReason.Cached);
         Assert.Equal(original, Decorator(driver));
 
         var editedUnrelated = CSharpSyntaxTree.ParseText("class Other { int Value; }", options, path: "Other.cs");
         compilation = compilation.ReplaceSyntaxTree(unrelatedTree, editedUnrelated);
         driver = Run(driver, compilation);
-        AssertReasons(driver, "AutoSpan.Interfaces", IncrementalStepRunReason.Unchanged);
+        AssertReasons(driver, "AutoSpan.Analysis", IncrementalStepRunReason.Unchanged);
+        AssertReasons(driver, "AutoSpan.Interfaces", IncrementalStepRunReason.Cached);
         AssertReasons(driver, "AutoSpan.AllInterfaces", IncrementalStepRunReason.Cached);
         AssertReasons(driver, "AutoSpan.Output", IncrementalStepRunReason.Cached);
         Assert.Equal(original, Decorator(driver));
@@ -53,6 +55,38 @@ public sealed class IncrementalGeneratorTests
         AssertReasons(driver, "AutoSpan.Output", IncrementalStepRunReason.Modified);
         Assert.Contains("Submit", Decorator(driver));
         Assert.DoesNotContain("Place", Decorator(driver));
+    }
+
+    [Fact]
+    public void UpdatesValidationLocationAfterAnEditAndRemovesItAfterCorrection()
+    {
+        const string source = "using AutoSpan; [Traced] public interface IExample { void M([SpanTag] object value); }";
+        var options = new CSharpParseOptions(LanguageVersion.CSharp8);
+        var originalTree = CSharpSyntaxTree.ParseText(source, options, path: "Example.cs");
+        var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator)
+            .Select(path => MetadataReference.CreateFromFile(path));
+        var compilation = CSharpCompilation.Create("ValidationConsumer", new[] { originalTree }, references,
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+        GeneratorDriver driver = CSharpGeneratorDriver.Create(
+            new[] { new TracingGenerator().AsSourceGenerator() }, parseOptions: options);
+
+        driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out _, out var diagnostics);
+        var original = Assert.Single(diagnostics);
+        Assert.Equal("AS0004", original.Id);
+        Assert.Equal(0, original.Location.GetLineSpan().StartLinePosition.Line);
+
+        var movedTree = CSharpSyntaxTree.ParseText("\n\n" + source, options, path: "Example.cs");
+        var moved = compilation.ReplaceSyntaxTree(originalTree, movedTree);
+        driver = driver.RunGeneratorsAndUpdateCompilation(moved, out _, out diagnostics);
+        var movedError = Assert.Single(diagnostics);
+        Assert.Equal("AS0004", movedError.Id);
+        Assert.Same(movedTree, movedError.Location.SourceTree);
+        Assert.Equal(2, movedError.Location.GetLineSpan().StartLinePosition.Line);
+
+        var fixedTree = CSharpSyntaxTree.ParseText(source.Replace("object value", "string value"), options, path: "Example.cs");
+        driver.RunGeneratorsAndUpdateCompilation(moved.ReplaceSyntaxTree(movedTree, fixedTree), out var output, out diagnostics);
+        Assert.Empty(diagnostics);
+        Assert.NotNull(output.GetTypeByMetadataName("TracedExample"));
     }
 
     private static GeneratorDriver Run(GeneratorDriver driver, Compilation compilation)
