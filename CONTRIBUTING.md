@@ -45,6 +45,12 @@ The test project links generator source files with different implicit imports. C
 - Preserve the privacy contract: export parameters only when marked with `[SpanTag]` and do not export exception messages.
 - Add or update tests for behavior changes, including diagnostics and generated-code compatibility when applicable. Document user-facing changes and limitations.
 
+## Automated Claude Code review
+
+The Claude Code Review workflow posts advisory feedback on same-repository, non-bot pull requests targeting `main`, including drafts. It updates a single comment when commits are pushed. Fork and bot PRs do not send code to Claude through this workflow. The review does not run PR code, replace CI, or approve or merge changes.
+
+A maintainer must install the [Claude Code GitHub app](https://github.com/apps/claude) on the repository and configure one Actions secret in **Settings → Secrets and variables → Actions**: `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN`. The app installation provides GitHub access, not model credentials. See [Anthropic's setup guide](https://github.com/anthropics/claude-code-action/blob/main/docs/setup.md) for credential options. Once configured, open or update a same-repository PR and verify that the Actions job and review comment appear.
+
 ## Submit a pull request
 
 1. Fork the repository, create a branch, and make a focused change.
