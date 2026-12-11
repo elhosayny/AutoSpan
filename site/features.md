@@ -18,6 +18,31 @@ Tags are added only when an activity exists and requests all data. Choose values
 
 `AddAutoSpan()` wraps unkeyed registrations of annotated interfaces that exist when it is called. It preserves their ordering and lifetimes, leaves keyed registrations untouched, and ignores repeated calls. Register services first. Microsoft.Extensions.DependencyInjection with keyed-service support is required.
 
+### Tracing services from a referenced class library
+
+`AddAutoSpan()` is generated per compilation. A host's call only wraps services for interfaces annotated in the host; it does not discover annotated interfaces in referenced assemblies. Reference AutoSpan **in the class library** that declares the interface, and make the DI abstractions with keyed-service support available there if you want its generated DI helper.
+
+The generated helper is internal to the library. Expose a public entry point from that library:
+
+```csharp
+using Microsoft.Extensions.DependencyInjection;
+
+public static class LibraryTracing
+{
+    public static IServiceCollection AddLibraryTracing(this IServiceCollection services)
+        => services.AddAutoSpan();
+}
+```
+
+In the host, register the library service, then call that entry point before building the provider:
+
+```csharp
+builder.Services.AddScoped<ILibraryService, LibraryService>();
+builder.Services.AddLibraryTracing();
+```
+
+If the host also declares its own traced interfaces, call the host's `AddAutoSpan()` as well. If the library uses no DI helper, the host can explicitly register the generated decorator in a factory instead, provided the annotated interface (and therefore the decorator) is public. When configuring OpenTelemetry, subscribe to the **class library's assembly name** to export spans from its decorators.
+
 ## Supported signatures
 
 Interfaces must be top-level, non-generic, and have no inherited interfaces. They may contain instance methods with by-value parameters and non-ref returns, including generic methods with C# 8-compatible constraints. Synchronous values, `void`, `Task`, `Task<T>`, `ValueTask`, and `ValueTask<T>` are supported.

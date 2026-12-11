@@ -60,6 +60,7 @@ Issue #1 collision detection is implemented on `feature/1-decorator-name-collisi
 Issue #2 generated field collision handling is implemented on `feature/2-source-field-collision`, with C# 8 compilation and runtime tracing coverage.
 Issue #4 preserves optional parameter metadata and defaults, caller information, and `params` arrays on public generated decorator methods. Parameter declaration forms are selected across the full signature to respect C# ordering; methods implemented explicitly remain callable through the interface.
 Issue #7 adds tracked generator-driver coverage for unchanged input, unrelated edits, and interface changes, alongside the existing model equality tests.
+Issue #9 verifies cross-assembly DI with separately compiled C# 8 library and host fixtures. The host calls a public library registration wrapper to decorate library services.
 Issue #10 adds C# 8 consumer tests for async span lifetime, context, failure and cancellation propagation, and opt-in tag privacy across all four async return forms.
 
 ## Decision log
