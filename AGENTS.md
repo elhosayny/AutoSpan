@@ -61,6 +61,7 @@ Issue #2 generated field collision handling is implemented on `feature/2-source-
 Issue #4 preserves optional parameter metadata and defaults, caller information, and `params` arrays on public generated decorator methods. Parameter declaration forms are selected across the full signature to respect C# ordering; methods implemented explicitly remain callable through the interface.
 Issue #5 reports AS0002-AS0004 at unsupported declarations and invalid span tags, skipping their decorators without emitting generated #error directives.
 Issue #7 adds tracked generator-driver coverage for unchanged input, unrelated edits, and interface changes, alongside the existing model equality tests.
+Issue #8 documents and verifies a packaged-analyzer consumer matrix for .NET 8 and .NET 10, with keyed DI and without DI.
 Issue #9 verifies cross-assembly DI with separately compiled C# 8 library and host fixtures. The host calls a public library registration wrapper to decorate library services.
 Issue #10 adds C# 8 consumer tests for async span lifetime, context, failure and cancellation propagation, and opt-in tag privacy across all four async return forms.
 
