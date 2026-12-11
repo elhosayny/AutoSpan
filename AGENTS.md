@@ -47,7 +47,7 @@ The initial request specified only the first two; the remaining items are possib
 2. [x] Add [SpanTag] and tests, with explicit opt-in export only.
 3. [x] Define and test an initial additional signature: generic instance methods with C# 8-compatible constraints.
 4. [x] Add an automated generator test suite (initial runtime and DI coverage).
-5. [ ] Test diagnostics and syntax edge cases.
+5. [x] Test diagnostics and syntax edge cases (issue #6).
 6. [x] Test incrementality and model equality.
 7. [ ] Expand consumer examples.
 8. [ ] Document public options and limitations.
@@ -92,7 +92,7 @@ Keep changes within the requested scope, build and test what exists, update prog
 
 ## Branch and commit convention
 
-For issue-related work, create a new branch from up-to-date `origin/main`. Create a new worktree whenever creating a feature branch, and do the feature work in that worktree. Include the issue number in the branch name and in the commit title as `(#ID)`. Write a descriptive commit body that references the issue, so GitHub can use the commit title and body when proposing a pull request title and description. If the relevant issue is unclear, identify it before committing rather than inventing a number.
+For issue-related work, create a new branch from up-to-date `origin/main`. Create a new worktree whenever creating a feature branch, and do the feature work in that worktree. Include the issue number in the branch name. Do not include the issue number in the commit title. Write a descriptive commit body that references the issue, so GitHub can use the commit title and body when proposing a pull request title and description. If the relevant issue is unclear, identify it before committing rather than inventing a number.
 
 
 
