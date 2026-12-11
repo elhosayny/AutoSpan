@@ -36,4 +36,20 @@ internal static class AttributeSources
         }
     }
     """ + "\n";
+
+    public const string SpanName = Header + """
+    namespace AutoSpan
+    {
+        /// <summary>Overrides the activity name for a method on a traced interface.</summary>
+        [global::System.AttributeUsage(
+            global::System.AttributeTargets.Method,
+            Inherited = false)]
+        internal sealed class SpanNameAttribute : global::System.Attribute
+        {
+            /// <summary>Uses the specified activity name instead of the default interface and method name.</summary>
+            /// <param name="name">A non-empty, non-whitespace activity name.</param>
+            public SpanNameAttribute(string name) { }
+        }
+    }
+    """ + "\n";
 }
