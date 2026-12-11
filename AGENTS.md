@@ -60,6 +60,7 @@ Issue #1 collision detection is implemented on `feature/1-decorator-name-collisi
 Issue #2 generated field collision handling is implemented on `feature/2-source-field-collision`, with C# 8 compilation and runtime tracing coverage.
 Issue #4 preserves optional parameter metadata and defaults, caller information, and `params` arrays on public generated decorator methods. Parameter declaration forms are selected across the full signature to respect C# ordering; methods implemented explicitly remain callable through the interface.
 Issue #7 adds tracked generator-driver coverage for unchanged input, unrelated edits, and interface changes, alongside the existing model equality tests.
+Issue #10 adds C# 8 consumer tests for async span lifetime, context, failure and cancellation propagation, and opt-in tag privacy across all four async return forms.
 
 ## Decision log
 
@@ -87,7 +88,7 @@ Run the library formatting and style check before opening a pull request, as doc
 
 ## End-of-task rule
 
-Keep changes within the requested scope, build and test what exists, update progress, summarize results, and propose a commit message. Explicitly report checks that were not run. Do not push anything.
+Keep changes within the requested scope, build and test what exists, update progress, and summarize results. Explicitly report any checks that could not be completed. For issue-related work, commit the changes on the feature branch using the convention below, push only that branch, and immediately open a pull request targeting `main`. Include the issue reference and verification results in the pull request. Never push directly to `main` or merge the pull request as part of this workflow.
 
 ## Branch and commit convention
 
