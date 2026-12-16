@@ -50,6 +50,22 @@ internal static class AttributeSources
     }
     """ + "\n";
 
+    public const string SpanKind = Header + """
+    namespace AutoSpan
+    {
+        /// <summary>Sets the activity kind for a method on a traced interface.</summary>
+        [global::System.AttributeUsage(
+            global::System.AttributeTargets.Method,
+            Inherited = false)]
+        internal sealed class SpanKindAttribute : global::System.Attribute
+        {
+            /// <summary>Uses the specified kind instead of Internal.</summary>
+            /// <param name="kind">A defined activity kind.</param>
+            public SpanKindAttribute(global::System.Diagnostics.ActivityKind kind) { }
+        }
+    }
+    """ + "\n";
+
     public const string SpanName = Header + """
     namespace AutoSpan
     {

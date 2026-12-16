@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Threading.Tasks;
 using AutoSpan;
 
@@ -5,6 +6,7 @@ using AutoSpan;
 public interface IOrderService
 {
     [SpanName("order.count")]
+    [SpanKind(ActivityKind.Client)]
     Task<int> CountAsync([SpanTag("order.type")] string orderType, string customerId);
     void Fail();
 

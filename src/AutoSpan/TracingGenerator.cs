@@ -33,6 +33,10 @@ public sealed class TracingGenerator : IIncrementalGenerator
         "AS0005", "Invalid span name", "Invalid [SpanName] on method '{0}': {1}",
         "AutoSpan", DiagnosticSeverity.Error, isEnabledByDefault: true);
 
+    private static readonly DiagnosticDescriptor InvalidSpanKind = new DiagnosticDescriptor(
+        "AS0006", "Invalid span kind", "Invalid [SpanKind] on method '{0}': {1}",
+        "AutoSpan", DiagnosticSeverity.Error, isEnabledByDefault: true);
+
     /// <summary>Registers attribute generation, interface analysis, diagnostics, and source output.</summary>
     /// <param name="context">The Roslyn context used to configure the incremental pipeline.</param>
     public void Initialize(IncrementalGeneratorInitializationContext context)
@@ -41,6 +45,7 @@ public sealed class TracingGenerator : IIncrementalGenerator
         {
             output.AddSource("AutoSpan.TracedAttribute.g.cs", SourceText.From(AttributeSources.Traced, Encoding.UTF8));
             output.AddSource("AutoSpan.SpanTagAttribute.g.cs", SourceText.From(AttributeSources.SpanTag, Encoding.UTF8));
+            output.AddSource("AutoSpan.SpanKindAttribute.g.cs", SourceText.From(AttributeSources.SpanKind, Encoding.UTF8));
             output.AddSource("AutoSpan.SpanNameAttribute.g.cs", SourceText.From(AttributeSources.SpanName, Encoding.UTF8));
             output.AddSource("AutoSpan.SkipTracingAttribute.g.cs", SourceText.From(AttributeSources.SkipTracing, Encoding.UTF8));
         });
@@ -69,6 +74,7 @@ public sealed class TracingGenerator : IIncrementalGenerator
                     "AS0003" => UnsupportedMember,
                     "AS0004" => InvalidSpanTag,
                     "AS0005" => InvalidSpanName,
+                    "AS0006" => InvalidSpanKind,
                     _ => throw new System.InvalidOperationException("Unexpected AutoSpan diagnostic ID.")
                 }, error.GetLocation(input.Right), error.Name, error.Remedy));
             }

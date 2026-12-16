@@ -72,6 +72,15 @@ public sealed class IncrementalGeneratorTests
         Assert.Contains("this._inner.@Submit(@orderId, @secret);", Decorator(driver));
         Assert.DoesNotContain("ActivitySource", Decorator(driver));
         Assert.DoesNotContain("SetTag", Decorator(driver));
+
+        const string kindAnnotation = "[SpanKind(System.Diagnostics.ActivityKind.Client)] ";
+        var withKind = CSharpSyntaxTree.ParseText(customName.ToString().Replace("void Submit(", kindAnnotation + "void Submit("),
+            options, path: "Order.cs");
+        driver = Run(driver, compilation.ReplaceSyntaxTree(editedTraced, customName));
+        driver = Run(driver, compilation.ReplaceSyntaxTree(editedTraced, withKind));
+        AssertReasons(driver, "AutoSpan.Interfaces", IncrementalStepRunReason.Modified);
+        AssertReasons(driver, "AutoSpan.Output", IncrementalStepRunReason.Modified);
+        Assert.Contains("StartActivity(\"order.submit\", global::System.Diagnostics.ActivityKind.Client)", Decorator(driver));
     }
 
     [Fact]

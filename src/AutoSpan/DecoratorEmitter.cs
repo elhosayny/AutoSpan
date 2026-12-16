@@ -137,7 +137,8 @@ internal static class DecoratorEmitter
         }
 
         string spanName = method.ActivityNameOverride ?? model.Name + "." + method.Name;
-        source.WriteLine($"using (var {activityName} = {model.DecoratorType}.{sourceName}.StartActivity({Literal(spanName)}))");
+        string kindArgument = method.ActivityKind == null ? "" : ", global::System.Diagnostics.ActivityKind." + method.ActivityKind;
+        source.WriteLine($"using (var {activityName} = {model.DecoratorType}.{sourceName}.StartActivity({Literal(spanName)}{kindArgument}))");
         source.WriteLine("{");
         source.Indent();
 

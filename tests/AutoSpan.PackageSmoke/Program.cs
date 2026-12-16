@@ -61,6 +61,7 @@ internal static class Program
         var countTag = countSpan.TagObjects.Single();
         var errorTag = errorSpan.TagObjects.Single();
         if (countSpan.Source.Name != typeof(IOrderService).Assembly.GetName().Name
+            || countSpan.Kind != ActivityKind.Client || errorSpan.Kind != ActivityKind.Internal
             || countTag.Key != "order.type" || !Equals(countTag.Value, "standard")
             || errorSpan.Status != ActivityStatusCode.Error
             || errorTag.Key != "error.type" || !Equals(errorTag.Value, typeof(InvalidOperationException).FullName)
