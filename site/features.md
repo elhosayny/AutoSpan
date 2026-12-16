@@ -31,6 +31,8 @@ AutoSpan exports arguments only when marked with `[SpanTag]`. It never exports e
 
 Tags are added only when an activity exists and requests all data. Choose values carefully: your tracing provider may export them.
 
+The [additional tag types proposal](span-tag-types-proposal.md) compares possible future representations. It does not change the supported types above.
+
 ## Activity names
 
 The default activity name is `InterfaceName.MethodName`. To override it for one method, add `[SpanName("name")]` to its declaration on a `[Traced]` interface:
