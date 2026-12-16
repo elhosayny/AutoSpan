@@ -111,6 +111,19 @@ public sealed class GeneratorSyntaxDiagnosticTests
         Assert.Null(compilation.GetTypeByMetadataName("TracedExample"));
     }
 
+    [Theory]
+    [InlineData("-1")]
+    [InlineData("5")]
+    public void InvalidActivityKindsReportSourceDiagnostics(string value)
+    {
+        string attribute = "SpanKind((System.Diagnostics.ActivityKind)" + value + ")";
+        var (driver, compilation) = Run("using AutoSpan; [Traced] public interface IExample { [" + attribute + "] void M(); }");
+        var error = Assert.Single(driver.GetRunResult().Diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+        Assert.Equal("AS0006", error.Id);
+        AssertSourceLocation(error, attribute);
+        Assert.Null(compilation.GetTypeByMetadataName("TracedExample"));
+    }
+
     private static void AssertSourceLocation(Diagnostic diagnostic, string text)
     {
         Assert.True(diagnostic.Location.IsInSource);

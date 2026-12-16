@@ -12,6 +12,7 @@ namespace AutoSpan;
 internal static class InterfaceAnalyzer
 {
     private const string SkipTracingAttributeName = "AutoSpan.SkipTracingAttribute";
+    private const string SpanKindAttributeName = "AutoSpan.SpanKindAttribute";
     private const string SpanNameAttributeName = "AutoSpan.SpanNameAttribute";
     private const string TaskTypeName = "System.Threading.Tasks.Task";
     private const string GenericTaskTypeName = "System.Threading.Tasks.Task<TResult>";
@@ -91,6 +92,7 @@ internal static class InterfaceAnalyzer
 
                 var parameters = ParameterAnalyzer.Analyze(method, diagnostics);
                 string? activityName = GetActivityName(method, diagnostics);
+                string? activityKind = GetActivityKind(method, diagnostics);
                 bool skipTracing = method.GetAttributes().Any(attribute =>
                     attribute.AttributeClass?.ToDisplayString() == SkipTracingAttributeName);
 
@@ -102,7 +104,7 @@ internal static class InterfaceAnalyzer
                 methods.Add(new MethodModel(method.Name, SymbolTypeName.Format(method.ReturnType), isAsync,
                     isAsync && namedType!.TypeArguments.Length == 1, method.ReturnsVoid, parameters,
                     method.TypeParameters.Select(parameter => parameter.Name).ToImmutableArray(),
-                    method.TypeParameters.Select(Constraint).Where(value => value.Length != 0).ToImmutableArray(), activityName, skipTracing));
+                    method.TypeParameters.Select(Constraint).Where(value => value.Length != 0).ToImmutableArray(), activityName, skipTracing, activityKind));
             }
         }
 
@@ -138,6 +140,38 @@ internal static class InterfaceAnalyzer
         }
 
         return value;
+    }
+
+    /// <summary>Reads and validates the optional activity kind without a runtime tracing dependency.</summary>
+    private static string? GetActivityKind(IMethodSymbol method, ImmutableArray<GeneratorDiagnostic>.Builder diagnostics)
+    {
+        var attribute = method.GetAttributes().FirstOrDefault(candidate =>
+            candidate.AttributeClass?.ToDisplayString() == SpanKindAttributeName);
+        if (attribute == null)
+        {
+            return null;
+        }
+
+        var arguments = attribute.ConstructorArguments;
+        string? kind = arguments.Length == 1 && arguments[0].Kind == TypedConstantKind.Enum
+            ? arguments[0].Value switch
+            {
+                0 => "Internal",
+                1 => "Server",
+                2 => "Client",
+                3 => "Producer",
+                4 => "Consumer",
+                _ => null
+            }
+            : null;
+        if (kind == null)
+        {
+            var location = attribute.ApplicationSyntaxReference?.GetSyntax().GetLocation() ?? SourceLocation(method);
+            diagnostics.Add(new GeneratorDiagnostic("AS0006", method.Name,
+                "use ActivityKind.Internal, Server, Client, Producer, or Consumer", location));
+        }
+
+        return kind;
     }
 
     /// <summary>Finds the first source declaration for a symbol.</summary>

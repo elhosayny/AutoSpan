@@ -48,6 +48,26 @@ public interface IOrderService
 
 The first method produces `order.lookup`; the second still produces `IOrderService.Cancel`. A name is a compile-time constant and is used as supplied. Null, empty, and whitespace-only names are rejected with `AS0005`. Use low-cardinality names and never include secrets or customer identifiers. This changes neither the activity source (still the consumer assembly name) nor which arguments are exported as tags.
 
+## Activity kinds
+
+Spans use `ActivityKind.Internal` by default. To set a kind for an individual method or overload, use `[SpanKind]` on a method declaration in a `[Traced]` interface:
+
+```csharp
+using System.Diagnostics;
+using AutoSpan;
+
+[Traced]
+public interface IGateway
+{
+    [SpanKind(ActivityKind.Client)]
+    Task SendAsync();
+
+    void Validate();
+}
+```
+
+`SendAsync` creates a Client activity, and `Validate` keeps the Internal default. The supported enum members are Internal, Server, Client, Producer, and Consumer. Out-of-range values are rejected with `AS0006` at the attribute. An excluded method still creates no span even with `[SpanKind]`; the value is still validated. Changing the kind does not change tags or exception handling. A listener can use the configured kind when making sampling decisions.
+
 ## Dependency injection
 
 `AddAutoSpan()` wraps unkeyed registrations of annotated interfaces that exist when it is called. It preserves their ordering and lifetimes, leaves keyed registrations untouched, and ignores repeated calls. Register services first. Microsoft.Extensions.DependencyInjection with keyed-service support is required.
@@ -98,5 +118,6 @@ The consumer must provide the `System.Diagnostics.Activity` APIs used by generat
 | AS0003 | A traced member or parameter cannot be emitted. | Follow the diagnostic at the offending declaration: for example, use an instance method, pass parameters by value, or use C# 8-compatible constraints. |
 | AS0004 | A `[SpanTag]` annotates an unsupported parameter type or has an empty name. | Use a supported type and a non-empty name (or omit the name), or remove the annotation. |
 | AS0005 | A `[SpanName]` is null, empty, or whitespace-only. | Supply a name or omit the annotation to use the default. |
+| AS0006 | A `[SpanKind]` is not a defined activity kind. | Use a supported `ActivityKind` member. |
 
 AutoSpan reports AS0002–AS0005 at the original declaration or attribute rather than in a generated file. It skips the decorator and DI registration for the invalid interface; other valid interfaces can still be generated.
