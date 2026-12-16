@@ -11,6 +11,7 @@ namespace AutoSpan;
 /// <summary>Converts a traced interface symbol into a value-only model for incremental generation.</summary>
 internal static class InterfaceAnalyzer
 {
+    private const string SkipTracingAttributeName = "AutoSpan.SkipTracingAttribute";
     private const string SpanNameAttributeName = "AutoSpan.SpanNameAttribute";
     private const string TaskTypeName = "System.Threading.Tasks.Task";
     private const string GenericTaskTypeName = "System.Threading.Tasks.Task<TResult>";
@@ -90,6 +91,8 @@ internal static class InterfaceAnalyzer
 
                 var parameters = ParameterAnalyzer.Analyze(method, diagnostics);
                 string? activityName = GetActivityName(method, diagnostics);
+                bool skipTracing = method.GetAttributes().Any(attribute =>
+                    attribute.AttributeClass?.ToDisplayString() == SkipTracingAttributeName);
 
                 var namedType = method.ReturnType as INamedTypeSymbol;
                 string definition = namedType?.OriginalDefinition.ToDisplayString() ?? "";
@@ -99,7 +102,7 @@ internal static class InterfaceAnalyzer
                 methods.Add(new MethodModel(method.Name, SymbolTypeName.Format(method.ReturnType), isAsync,
                     isAsync && namedType!.TypeArguments.Length == 1, method.ReturnsVoid, parameters,
                     method.TypeParameters.Select(parameter => parameter.Name).ToImmutableArray(),
-                    method.TypeParameters.Select(Constraint).Where(value => value.Length != 0).ToImmutableArray(), activityName));
+                    method.TypeParameters.Select(Constraint).Where(value => value.Length != 0).ToImmutableArray(), activityName, skipTracing));
             }
         }
 

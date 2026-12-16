@@ -9,5 +9,7 @@ public sealed class OrderService : IOrderService
         return 42;
     }
 
+    public Task<int> Forward(Task<int> task) => task;
+
     public void Fail() => throw new InvalidOperationException("private error details");
 }
