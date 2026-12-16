@@ -1,9 +1,12 @@
 import { execFileSync } from 'node:child_process';
 import { lstatSync, readFileSync, realpathSync } from 'node:fs';
 import { isAbsolute, relative, resolve } from 'node:path';
+import { performance } from 'node:perf_hooks';
 
-const TEST_PROJECT = 'tests/AutoSpan.Tests/';
 const SMOKE_ENTRY = 'tests/AutoSpan.PackageSmoke/Program.cs';
+// Leave time to emit a warning before either agent's 10-second hook timeout.
+const CHECK_BUDGET_MS = 7000;
+const GIT_TIMEOUT_MS = 2500;
 const SECTION_ORDER = ['Arrange', 'Act', 'Assert'];
 const SOURCE = /^src\/.*\.cs$/i;
 const TEST = /^tests\/AutoSpan\.Tests\/.*\.cs$/i;
@@ -26,7 +29,7 @@ function testMethods(source, smoke) {
         return blank(token);
     });
     const starts = smoke
-        ? [...masked.matchAll(/^[ \t]*(?:private|internal|public)?[ \t]*static[ \t]+(?:async[ \t]+)?(?:Task|void|int)[ \t]+Main\s*\(/gm)]
+        ? [...masked.matchAll(/^[ \t]*(?:private|internal|public)?[ \t]*static[ \t]+(?:async[ \t]+)?(?:(?:System\.Threading\.Tasks\.)?Task(?:\s*<\s*int\s*>)?|void|int)[ \t]+Main\s*\(/gm)]
         : [...masked.matchAll(/^[ \t]*\[(?:Xunit\.)?(?:Fact|Theory)(?:Attribute)?(?=[\s(\],])/gm)];
 
     return starts.flatMap(({ index: start }, i) => {
@@ -105,8 +108,17 @@ function testMethods(source, smoke) {
 }
 
 function readDelta(cwd) {
+    const deadline = performance.now() + CHECK_BUDGET_MS;
+    const remaining = () => {
+        const milliseconds = Math.floor(deadline - performance.now());
+        if (milliseconds <= 0) {
+            throw new Error('Test delta check exceeded its time budget.');
+        }
+        return milliseconds;
+    };
     const git = (...args) => execFileSync('git', args, {
-        cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 2500
+        cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'],
+        timeout: Math.min(GIT_TIMEOUT_MS, remaining())
     });
     cwd = realpathSync(git('rev-parse', '--show-toplevel').trim());
     const base = git('merge-base', 'HEAD', 'refs/remotes/origin/main').trim();
@@ -140,9 +152,11 @@ function readDelta(cwd) {
             continue;
         }
 
+        remaining();
+        const smoke = path === SMOKE_ENTRY;
         const previous = original === null ? '' : git('show', base + ':' + original);
-        const baseline = new Set(testMethods(previous, original === SMOKE_ENTRY).map(test => test.fingerprint));
-        for (const test of testMethods(readFileSync(file, 'utf8'), path === SMOKE_ENTRY)) {
+        const baseline = new Set(testMethods(previous, smoke).map(test => test.fingerprint));
+        for (const test of testMethods(readFileSync(file, 'utf8'), smoke)) {
             if (!baseline.has(test.fingerprint)) {
                 tests.push({ path, ...test });
             }
@@ -151,6 +165,7 @@ function readDelta(cwd) {
 
     const sourceChanged = [...changed].some(([path, original]) =>
         SOURCE.test(path) || (original !== null && SOURCE.test(original)));
+    remaining();
     return { sourceChanged, tests };
 }
 
@@ -185,6 +200,6 @@ try {
     console.log(JSON.stringify(evaluate(input)));
 } catch {
     console.log(JSON.stringify({
-        systemMessage: 'Could not check the test delta. Verify Git, Node.js, and the local origin/main ref.'
+        systemMessage: 'Could not check the test delta. Verify Git, Node.js, and the local origin/main ref. Large diffs may exceed the hook time budget.'
     }));
 }

@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 const hook = fileURLToPath(new URL('./check-agent-tests.mjs', import.meta.url));
+const smokePath = 'tests/AutoSpan.PackageSmoke/Program.cs';
 const testPath = 'tests/AutoSpan.Tests/ExampleTests.cs';
 
 const oldTest = [
@@ -16,6 +17,22 @@ const oldTest = [
     '    public void OldTest()',
     '    {',
     '        Assert.Equal(1, Example.Value());',
+    '    }',
+    '}'
+].join('\n');
+
+const smokeProgram = [
+    'class Program',
+    '{',
+    '    private static async Task<int> Main()',
+    '    {',
+    '        // Arrange',
+    '        var consumer = new Example();',
+    '        // Act',
+    '        var result = await consumer.Run();',
+    '        // Assert',
+    '        Assert.NotNull(result);',
+    '        return 0;',
     '    }',
     '}'
 ].join('\n');
@@ -55,11 +72,12 @@ function fixture(t) {
 
     return {
         git,
+        root,
         write,
         remove: p => rmSync(join(root, p)),
         productionChange: () => write('src/Example.cs', 'class Example { int Value() => 2; }'),
         appendTest: value => write(testPath, oldTest.slice(0, -1) + '\n' + value + '}'),
-        run: (active = false, subdir = '') => JSON.parse(execFileSync(process.execPath, [hook], {
+        run: (active = false, subdir = '', nodeArgs = []) => JSON.parse(execFileSync(process.execPath, [...nodeArgs, hook], {
             encoding: 'utf8',
             input: JSON.stringify({ cwd: join(root, subdir), stop_hook_active: active })
         }))
@@ -145,24 +163,59 @@ test('a missing base warns without retrying', t => {
     assert.match(f.run().systemMessage, /origin\/main/);
 });
 
-test('a package smoke entry point can provide a test with AAA sections', t => {
+test('a Task<int> package smoke entry point can provide a test with AAA sections', t => {
     const f = fixture(t);
     f.productionChange();
-    f.write('tests/AutoSpan.PackageSmoke/Program.cs', [
-        'class Program',
-        '{',
-        '    private static async Task Main()',
-        '    {',
-        '        // Arrange',
-        '        var consumer = new Example();',
-        '        // Act',
-        '        var result = await consumer.Run();',
-        '        // Assert',
-        '        Assert.NotNull(result);',
-        '    }',
-        '}'
-    ].join('\n'));
+    f.write(smokePath, smokeProgram);
     assert.deepEqual(f.run(), {});
+});
+
+test('moving an unchanged Main to the smoke entry path does not count as a new scenario', t => {
+    const f = fixture(t);
+    const original = 'tests/AutoSpan.PackageSmoke/OldProgram.cs';
+    f.write(original, smokeProgram);
+    f.git('add', original);
+    f.git('commit', '-qm', 'Existing smoke scenario');
+    f.git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+
+    f.git('mv', original, smokePath);
+    f.productionChange();
+
+    assert.match(f.run().reason, /no xUnit test/);
+});
+
+test('braces and comment-like text inside interpolated and verbatim strings are ignored', t => {
+    const f = fixture(t);
+    const withStrings = organizedTest.replace('        var actual = service.Value();', [
+        '        var label = $"{{ // Arrange }} {expected}";',
+        '        var verbatim = @"',
+        '        // Assert',
+        '        }";',
+        '        var actual = service.Value();'
+    ].join('\n'));
+
+    f.productionChange();
+    f.appendTest(withStrings.replace('        // Assert\n        Assert.Equal', '        Assert.Equal'));
+
+    assert.match(f.run().reason, /Use \/\/ Arrange/);
+    f.appendTest(withStrings);
+    assert.deepEqual(f.run(), {});
+});
+
+test('a shared deadline warns instead of blocking after successive Git steps', t => {
+    const f = fixture(t);
+    f.productionChange();
+    const clock = 'clock.mjs';
+    f.write(clock, [
+        "import { performance } from 'node:perf_hooks';",
+        "let now = 0;",
+        "Object.defineProperty(performance, 'now', { value: () => (now += 3000) });"
+    ].join('\n'));
+
+    const output = f.run(false, '', ['--import', join(f.root, clock)]);
+
+    assert.equal(output.decision, undefined);
+    assert.match(output.systemMessage, /time budget/);
 });
 
 test('both agent configurations launch the same guard from a directory with spaces', t => {

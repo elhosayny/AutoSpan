@@ -51,8 +51,10 @@ Codex and Claude Code share a read-only `Stop` hook. It compares your checked-ou
 
 - Install Node.js 20+ and Git on the machine running the agent (Windows PowerShell works without WSL). Fetch `origin/main` before starting work.
 - **Codex:** open the repository as a trusted project, then review and trust the hook in `/hooks`. The configuration is in `.codex/hooks.json`.
-- **Claude Code:** use the project configuration in `.claude/settings.json` and review it in `/hooks`. Use a current Claude Code version that supports command hooks with `args`.
+- **Claude Code:** use the project configuration in `.claude/settings.json` and review it in `/hooks`. Use a current Claude Code version with [exec-form command hooks](https://code.claude.com/docs/en/hooks#exec-form-and-shell-form). For an end-to-end check, open a disposable worktree with a production C# edit but no test change, then start a Claude Code session there and ask it to finish without modifying files. Verify it reports the missing-test prompt on its first stop.
 - The first stop can ask the agent to add or structure a test and run `dotnet test`. A second stop reports the remaining issue instead of looping. The check is branch-level and recognizes the repository's ordinary xUnit `[Fact]`/`[Theory]` declarations and package smoke entry point; it cannot judge whether a test proves the intended behavior. Review and CI still do that.
+- The package smoke test is one scenario: if you change the behavior of `Program.cs`'s explicit, static `Main`, add the three markers to that method. Supported return types are `void`, `int`, `Task`, and `Task<int>`; the hook does not count top-level statements.
+- The delta check shares one time budget across all Git calls. If it cannot finish, it warns instead of blocking the agent.
 - Run the hook's regression tests with `node --test scripts/check-agent-tests.test.mjs`. These local coding hooks do not change the read-only Claude GitHub review workflow.
 
 ## Automated Claude Code review
