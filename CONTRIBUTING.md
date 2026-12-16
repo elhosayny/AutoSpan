@@ -47,7 +47,7 @@ The test project links generator source files with different implicit imports. C
 
 ## Automated Claude Code review
 
-The Claude Code Review workflow posts advisory feedback on same-repository, non-bot pull requests targeting `main`, once they are ready for review. Drafts are skipped. The workflow posts one tracking comment and updates it when commits are pushed to a ready pull request. Fork and bot PRs do not send code to Claude through this workflow. The review does not run PR code, replace CI, or approve or merge changes.
+The Claude Code Review workflow posts advisory feedback on same-repository, non-bot pull requests targeting `main`, once they are ready for review. Drafts are skipped. The workflow posts one tracking comment and updates it when commits are pushed to a ready pull request. Fork and bot PRs do not send code to Claude through this workflow. The review does not run PR code, replace CI, or approve or merge changes. The workflow reads [REVIEW.md](REVIEW.md) from the pull request's base commit, so changes to the guide apply to future reviews after merge. If the guide is absent on the base, the built-in criteria still apply.
 
 A maintainer must install the [Claude Code GitHub app](https://github.com/apps/claude) on the repository and configure one Actions secret in **Settings → Secrets and variables → Actions**: `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN`. The app installation provides GitHub access, not model credentials. See [Anthropic's setup guide](https://github.com/anthropics/claude-code-action/blob/main/docs/setup.md) for credential options. Once configured, open or update a same-repository PR and verify that the Actions job and review comment appear.
 

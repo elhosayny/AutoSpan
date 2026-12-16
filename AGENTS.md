@@ -91,6 +91,8 @@ Always use braces for `if` and `else` bodies, including single statements, and f
 
 Run the library formatting and style check before opening a pull request, as documented in `CONTRIBUTING.md`.
 
+Use [REVIEW.md](REVIEW.md) for pull request reviews, including which regressions to flag and how to report them.
+
 ## End-of-task rule
 
 Keep changes within the requested scope, build and test what exists, update progress, and summarize results. Explicitly report any checks that could not be completed. For issue-related work, commit the changes on the feature branch using the convention below, push only that branch, and immediately open a pull request targeting `main`. Include the issue reference and verification results in the pull request. Never push directly to `main` or merge the pull request as part of this workflow.
