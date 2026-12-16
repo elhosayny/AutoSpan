@@ -44,6 +44,8 @@ public sealed class OrderService : IOrderService
 
 Only explicitly annotated parameters are added as tags: `order.type` is exported, while `customerId` is not. `[SpanTag]` without a name uses the parameter name; a custom name must be non-empty. Supported types are `string`, `bool`, `int`, `long`, and `double`, including nullable forms. Null values are skipped. Other annotated types produce a compilation error. Tags are added only when an activity exists and requests all data. Choose tag values carefully, since tracing providers may export them.
 
+Use `[SkipTracing]` on an interface method to [forward it without a span](site/features.md#selecting-methods-to-trace). Other methods on the `[Traced]` interface keep their default behavior.
+
 ### 3. Register the service
 
 ```csharp

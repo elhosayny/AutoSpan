@@ -63,6 +63,15 @@ public sealed class IncrementalGeneratorTests
         AssertReasons(driver, "AutoSpan.Output", IncrementalStepRunReason.Modified);
         Assert.Contains("StartActivity(\"order.submit\")", Decorator(driver));
         Assert.DoesNotContain("IOrder.Submit", Decorator(driver));
+
+        var skipped = CSharpSyntaxTree.ParseText(source.Replace("void Place(", "[SkipTracing, SpanName(\"order.submit\")] void Submit("),
+            options, path: "Order.cs");
+        driver = Run(driver, compilation.ReplaceSyntaxTree(editedTraced, skipped));
+        AssertReasons(driver, "AutoSpan.Interfaces", IncrementalStepRunReason.Modified);
+        AssertReasons(driver, "AutoSpan.Output", IncrementalStepRunReason.Modified);
+        Assert.Contains("this._inner.@Submit(@orderId, @secret);", Decorator(driver));
+        Assert.DoesNotContain("ActivitySource", Decorator(driver));
+        Assert.DoesNotContain("SetTag", Decorator(driver));
     }
 
     [Fact]

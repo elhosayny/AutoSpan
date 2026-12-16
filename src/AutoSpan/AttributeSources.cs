@@ -37,6 +37,19 @@ internal static class AttributeSources
     }
     """ + "\n";
 
+    public const string SkipTracing = Header + """
+    namespace AutoSpan
+    {
+        /// <summary>Forwards the method without creating an activity.</summary>
+        [global::System.AttributeUsage(
+            global::System.AttributeTargets.Method,
+            Inherited = false)]
+        internal sealed class SkipTracingAttribute : global::System.Attribute
+        {
+        }
+    }
+    """ + "\n";
+
     public const string SpanName = Header + """
     namespace AutoSpan
     {

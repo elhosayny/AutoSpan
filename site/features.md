@@ -4,9 +4,26 @@
 
 For `IOrderService`, AutoSpan generates `TracedOrderService` in the same namespace and with the same accessibility. Its constructor accepts the decorated `IOrderService`.
 
-Each call through the decorator starts an activity named after the interface and method, such as `IOrderService.PlaceOrderAsync`. Its activity source is named after the consumer assembly. Async calls are awaited before the activity ends. Calls directly to the implementation, including its internal calls, bypass the decorator.
+Each traced call through the decorator starts an activity named after the interface and method, such as `IOrderService.PlaceOrderAsync`. Its activity source is named after the consumer assembly. Async calls are awaited before the activity ends. Calls directly to the implementation, including its internal calls, bypass the decorator.
 
 If a call throws, AutoSpan sets error status and the `error.type` tag, then rethrows the exception. An activity may be absent when no listener is interested; the service still runs.
+
+## Selecting methods to trace
+
+A `[Traced]` interface traces all supported methods by default. Put `[SkipTracing]` on a method declaration to forward that method without creating an activity:
+
+```csharp
+[Traced]
+public interface IOrderService
+{
+    Task<Order> GetAsync(int id);
+
+    [SkipTracing]
+    bool IsCached(int id);
+}
+```
+
+The decorator still implements both methods. `IsCached` creates no span or tags and doesn't change any ambient activity. An excluded async method returns the underlying task or value task directly. Selection applies to the specific overload, must be declared on the interface, and does not change the supported signature rules. Existing `[SpanTag]` and `[SpanName]` annotations remain validated but emit no telemetry on an excluded method. On an interface without `[Traced]`, `[SkipTracing]` does not generate a decorator.
 
 ## Tags and privacy
 

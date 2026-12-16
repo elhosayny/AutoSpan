@@ -50,6 +50,12 @@ internal static class Program
         {
         }
 
+        var task = Task.FromResult(7);
+        if (!ReferenceEquals(task, service.Forward(task)) || stopped.Count != 2)
+        {
+            throw new InvalidOperationException("The excluded method did not forward directly without a span.");
+        }
+
         var countSpan = stopped.Single(activity => activity.OperationName == "order.count");
         var errorSpan = stopped.Single(activity => activity.OperationName == "IOrderService.Fail");
         var countTag = countSpan.TagObjects.Single();

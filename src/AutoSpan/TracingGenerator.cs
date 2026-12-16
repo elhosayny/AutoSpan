@@ -42,6 +42,7 @@ public sealed class TracingGenerator : IIncrementalGenerator
             output.AddSource("AutoSpan.TracedAttribute.g.cs", SourceText.From(AttributeSources.Traced, Encoding.UTF8));
             output.AddSource("AutoSpan.SpanTagAttribute.g.cs", SourceText.From(AttributeSources.SpanTag, Encoding.UTF8));
             output.AddSource("AutoSpan.SpanNameAttribute.g.cs", SourceText.From(AttributeSources.SpanName, Encoding.UTF8));
+            output.AddSource("AutoSpan.SkipTracingAttribute.g.cs", SourceText.From(AttributeSources.SkipTracing, Encoding.UTF8));
         });
 
         var analyses = context.SyntaxProvider.ForAttributeWithMetadataName(
