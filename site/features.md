@@ -105,6 +105,8 @@ Properties, events, static methods, and other unsupported forms produce a compil
 
 Public decorator methods preserve optional defaults and `params` arrays. A method named like its decorator is implemented explicitly and must be called through the interface.
 
+See the [interface shape proposal](interface-shape-proposal.md) for an exploratory comparison of possible future support. It does not change the restrictions above.
+
 ## Requirements
 
 The consumer must provide the `System.Diagnostics.Activity` APIs used by generated code. The generated code is compatible with C# 8; the project building AutoSpan itself uses a newer SDK. AutoSpan creates activities but does not install a listener or configure an exporter.
