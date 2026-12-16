@@ -55,6 +55,14 @@ public sealed class IncrementalGeneratorTests
         AssertReasons(driver, "AutoSpan.Output", IncrementalStepRunReason.Modified);
         Assert.Contains("Submit", Decorator(driver));
         Assert.DoesNotContain("Place", Decorator(driver));
+
+        var customName = CSharpSyntaxTree.ParseText(source.Replace("void Place(", "[SpanName(\"order.submit\")] void Submit("),
+            options, path: "Order.cs");
+        driver = Run(driver, compilation.ReplaceSyntaxTree(editedTraced, customName));
+        AssertReasons(driver, "AutoSpan.Interfaces", IncrementalStepRunReason.Modified);
+        AssertReasons(driver, "AutoSpan.Output", IncrementalStepRunReason.Modified);
+        Assert.Contains("StartActivity(\"order.submit\")", Decorator(driver));
+        Assert.DoesNotContain("IOrder.Submit", Decorator(driver));
     }
 
     [Fact]

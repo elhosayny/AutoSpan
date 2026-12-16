@@ -11,6 +11,7 @@ namespace AutoSpan;
 /// <summary>Converts a traced interface symbol into a value-only model for incremental generation.</summary>
 internal static class InterfaceAnalyzer
 {
+    private const string SpanNameAttributeName = "AutoSpan.SpanNameAttribute";
     private const string TaskTypeName = "System.Threading.Tasks.Task";
     private const string GenericTaskTypeName = "System.Threading.Tasks.Task<TResult>";
     private const string ValueTaskTypeName = "System.Threading.Tasks.ValueTask";
@@ -88,6 +89,7 @@ internal static class InterfaceAnalyzer
                 }
 
                 var parameters = ParameterAnalyzer.Analyze(method, diagnostics);
+                string? activityName = GetActivityName(method, diagnostics);
 
                 var namedType = method.ReturnType as INamedTypeSymbol;
                 string definition = namedType?.OriginalDefinition.ToDisplayString() ?? "";
@@ -97,7 +99,7 @@ internal static class InterfaceAnalyzer
                 methods.Add(new MethodModel(method.Name, SymbolTypeName.Format(method.ReturnType), isAsync,
                     isAsync && namedType!.TypeArguments.Length == 1, method.ReturnsVoid, parameters,
                     method.TypeParameters.Select(parameter => parameter.Name).ToImmutableArray(),
-                    method.TypeParameters.Select(Constraint).Where(value => value.Length != 0).ToImmutableArray()));
+                    method.TypeParameters.Select(Constraint).Where(value => value.Length != 0).ToImmutableArray(), activityName));
             }
         }
 
@@ -109,6 +111,30 @@ internal static class InterfaceAnalyzer
             symbol.DeclaredAccessibility == Accessibility.Public ? "public" : "internal", supported,
             supported ? methods.ToImmutable() : ImmutableArray<MethodModel>.Empty);
         return new InterfaceAnalysis(model, diagnostics.ToImmutable());
+    }
+
+    /// <summary>Reads the optional compile-time activity name and validates it at the annotation.</summary>
+    private static string? GetActivityName(IMethodSymbol method, ImmutableArray<GeneratorDiagnostic>.Builder diagnostics)
+    {
+        var attribute = method.GetAttributes().FirstOrDefault(candidate =>
+            candidate.AttributeClass?.ToDisplayString() == SpanNameAttributeName);
+        if (attribute == null)
+        {
+            return null;
+        }
+
+        var arguments = attribute.ConstructorArguments;
+        string? value = arguments.Length == 1 && arguments[0].Kind == TypedConstantKind.Primitive
+            ? arguments[0].Value as string : null;
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            var location = attribute.ApplicationSyntaxReference?.GetSyntax().GetLocation() ?? SourceLocation(method);
+            diagnostics.Add(new GeneratorDiagnostic("AS0005", method.Name,
+                "supply a non-empty, non-whitespace activity name or remove the annotation to use the default", location));
+            return null;
+        }
+
+        return value;
     }
 
     /// <summary>Finds the first source declaration for a symbol.</summary>

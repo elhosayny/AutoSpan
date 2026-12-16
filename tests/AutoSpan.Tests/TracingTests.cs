@@ -40,7 +40,8 @@ public sealed class TracingTests
         Assert.Equal(42, await service.ValueAsync());
         Assert.Throws<InvalidOperationException>(() => service.Fail());
 
-        Assert.Single(stopped, activity => activity.OperationName == "IOrderService.Count");
+        Assert.Single(stopped, activity => activity.OperationName == "order.\"count\"");
+        Assert.DoesNotContain(stopped, activity => activity.OperationName == "IOrderService.Count");
         Assert.Single(stopped, activity => activity.OperationName == "IOrderService.ProcessAsync");
         Assert.Single(stopped, activity => activity.OperationName == "IOrderService.GetAsync");
         Assert.Single(stopped, activity => activity.OperationName == "IOrderService.CompleteAsync");

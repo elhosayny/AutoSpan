@@ -50,7 +50,7 @@ internal static class Program
         {
         }
 
-        var countSpan = stopped.Single(activity => activity.OperationName == "IOrderService.CountAsync");
+        var countSpan = stopped.Single(activity => activity.OperationName == "order.count");
         var errorSpan = stopped.Single(activity => activity.OperationName == "IOrderService.Fail");
         var countTag = countSpan.TagObjects.Single();
         var errorTag = errorSpan.TagObjects.Single();
