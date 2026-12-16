@@ -94,6 +94,10 @@ Run the library formatting and style check before opening a pull request, as doc
 
 Use [REVIEW.md](REVIEW.md) for pull request reviews, including which regressions to flag and how to report them.
 
+## Tests for behavior changes
+
+Write or update a test that would fail without the behavior change, then make it pass and run the test suite. In new or behaviorally edited xUnit tests and package smoke scenarios, use explicit `// Arrange`, `// Act`, and `// Assert` sections in that order. Don't reformat unrelated tests or add placeholder assertions. See the [local agent test hooks](CONTRIBUTING.md#local-agent-test-hooks).
+
 ## End-of-task rule
 
 Keep changes within the requested scope, build and test what exists, update progress, and summarize results. Explicitly report any checks that could not be completed. For issue-related work, commit the changes on the feature branch using the convention below, push only that branch, and immediately open a pull request targeting `main`. Include the issue reference and verification results in the pull request. Never push directly to `main` or merge the pull request as part of this workflow.
