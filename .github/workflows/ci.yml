@@ -13,6 +13,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+
+      - name: Test publish workflow offline
+        run: python -B scripts/test_publish.py
+
       - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json

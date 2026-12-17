@@ -31,6 +31,16 @@ dotnet run --project tests/AutoSpan.PackageSmoke -c Release --no-restore `
 
 Use a fresh package cache or a new version when repeating the check after changing the generator: NuGet can reuse an already extracted package with the same ID and version.
 
+## Test the publish workflow offline
+
+CI runs these checks on pull requests and pushes to `main` and `master`. To run them locally, use Python 3 and Bash from the repository root:
+
+```sh
+python -B scripts/test_publish.py
+```
+
+The tests simulate NuGet.org responses without contacting the feed, using credentials or publishing a package. A failure blocks CI. Check the failing test for a regression in tag validation, duplicate detection, index error handling or step order.
+
 ## Configure publishing
 
 1. Create a GitHub repository and push the project when you are ready. The release workflow adds its repository URL to the package metadata from the GitHub Actions context.
