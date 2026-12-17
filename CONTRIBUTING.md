@@ -20,6 +20,8 @@ dotnet test AutoSpan.slnx -c Release
 
 The solution includes the generator, tests, and samples. To try the Web API sample and dashboard, install the Aspire CLI and run `aspire run`; see the [README](README.md#run-the-aspire-sample). For changes to packaging, see [local package verification](docs/releasing.md#verify-a-package-locally).
 
+To measure tracing overhead separately from the tests, see the [performance benchmarks](docs/performance.md).
+
 ## Code style
 
 Before opening a pull request, check the library project's formatting and style:
@@ -55,7 +57,7 @@ Codex and Claude Code share a read-only `Stop` hook. It compares your checked-ou
 - The first stop can ask the agent to add or structure a test and run `dotnet test`. A second stop reports the remaining issue instead of looping. The check is branch-level and recognizes the repository's ordinary xUnit `[Fact]`/`[Theory]` declarations and package smoke entry point; it cannot judge whether a test proves the intended behavior. Review and CI still do that.
 - The package smoke test is one scenario: if you change the behavior of `Program.cs`'s explicit, static `Main`, add the three markers to that method. Supported return types are `void`, `int`, `Task`, and `Task<int>`; the hook does not count top-level statements.
 - The delta check shares one time budget across all Git calls. If it cannot finish, it warns instead of blocking the agent.
-- Run the hook's regression tests with `node --test scripts/check-agent-tests.test.mjs`. These local coding hooks do not change the read-only Claude GitHub review workflow.
+- Run the hook's regression tests with `node --test scripts/check-agent-tests.test.mjs`. The [Agent hook tests workflow](.github/workflows/agent-hook-tests.yml) runs the same suite on pull requests and pushes to `main` that change the scripts, hook settings, or workflow. This check is separate from Claude's GitHub reviews and does not launch either coding agent.
 
 ## Automated Claude Code review
 

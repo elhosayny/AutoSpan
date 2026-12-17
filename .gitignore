@@ -6,3 +6,6 @@
 
 artifacts/
 site/_site/
+
+# Local performance measurement output
+BenchmarkDotNet.Artifacts/
