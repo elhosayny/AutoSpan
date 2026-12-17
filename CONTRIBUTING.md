@@ -20,6 +20,8 @@ dotnet test AutoSpan.slnx -c Release
 
 The solution includes the generator, tests, and samples. To try the Web API sample and dashboard, install the Aspire CLI and run `aspire run`; see the [README](README.md#run-the-aspire-sample). For changes to packaging, see [local package verification](docs/releasing.md#verify-a-package-locally).
 
+To measure tracing overhead separately from the tests, see the [performance benchmarks](docs/performance.md).
+
 ## Code style
 
 Before opening a pull request, check the library project's formatting and style:
