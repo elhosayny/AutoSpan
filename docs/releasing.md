@@ -1,5 +1,17 @@
 # Building and releasing AutoSpan
 
+## Verify generator symbols
+
+Release builds embed a portable PDB in the analyzer DLL. The SDK generates Source Link from Git metadata and maps the checkout to `/_/` so the symbols do not record the local checkout path. Publish the same `.nupkg` as before: there is no separate symbol package, symbol server upload or additional release credential.
+
+To check a public revision, use a clean checkout of `elhosayny/AutoSpan` with Git metadata and LF line endings for generator sources. After packing as below, run from the repository root in PowerShell:
+
+```powershell
+dotnet run --file scripts/verify-source-link.cs -- "artifacts/AutoSpan.$version.nupkg" (git rev-parse HEAD)
+```
+
+This optional online check reads the packaged DLL, compares the NuGet and Source Link revisions to HEAD, then downloads `TracingGenerator.cs` from that revision and compares its SHA-256 checksum with the PDB. Run it after pushing the commit, not against unpublished local changes. If an existing Windows checkout still uses CRLF, use a fresh checkout before building. The regular package smoke test does not require access to GitHub source files.
+
 ## Verify a package locally
 
 The generator is packaged as an analyzer under `analyzers/dotnet/cs`. The package smoke project uses a `PackageReference`, so it verifies the package rather than the generator project reference.
