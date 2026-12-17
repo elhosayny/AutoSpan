@@ -9,7 +9,7 @@ permissions:
 jobs:
   publish:
     runs-on: ubuntu-latest
-    environment: release
+    environment: nuget-publish
     permissions:
       contents: read
       id-token: write
@@ -25,7 +25,46 @@ jobs:
           fi
           echo "value=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/checkout@v6
+      - name: Check whether AutoSpan is already published
+        shell: python
+        env:
+          PACKAGE_VERSION: ${{ steps.version.outputs.value }}
+        run: |
+          import json
+          import os
+          import re
+          from http.client import HTTPException
+          from urllib.request import urlopen
+
+          version = os.environ['PACKAGE_VERSION']
+          index = 'https://api.nuget.org/v3-flatcontainer/autospan/index.json'
+
+          def reject_constant(value):
+              raise ValueError('Invalid JSON constant')
+
+          try:
+              with urlopen(index, timeout=15) as response:
+                  data = json.load(response, parse_constant=reject_constant)
+              versions = data.get('versions') if isinstance(data, dict) else None
+              number = r'(?:0|[1-9][0-9]*)'
+              identifier = rf'(?:{number}|[0-9]*[a-zA-Z-][a-zA-Z0-9-]*)'
+              core = rf'{number}\.{number}\.{number}(?:\.[1-9][0-9]*)?'
+              pattern = rf'{core}(?:-{identifier}(?:\.{identifier})*)?'
+              if not isinstance(versions, list) or not all(
+                  isinstance(v, str) and re.fullmatch(pattern, v) for v in versions
+              ):
+                  raise ValueError('Invalid NuGet version index')
+          except (OSError, HTTPException, ValueError) as error:
+              raise SystemExit('Could not verify the AutoSpan version index on NuGet.org; retry later.') from error
+
+          if version.lower() in (v.lower() for v in versions):
+              raise SystemExit(
+                  f'AutoSpan for selected tag v{version} is already published on NuGet.org. '
+                  'Start a new manual run with Run workflow → Tags and select the intended unpublished tag. '
+                  'Do not use Re-run jobs.'
+              )
+
+      - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json

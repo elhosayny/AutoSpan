@@ -5,3 +5,4 @@
 *.user
 
 artifacts/
+site/_site/

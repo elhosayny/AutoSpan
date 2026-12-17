@@ -1,12 +1,14 @@
 ![AutoSpan logo](docs/images/logo.png)
 =======
 [![NuGet](https://img.shields.io/nuget/v/AutoSpan?label=nuget)](https://www.nuget.org/packages/AutoSpan/)
-[![Downloads](https://img.shields.io/nuget/dt/AutoSpan?style=plastic)](https://www.nuget.org/packages/AutoSpan/)
+[![Downloads](https://img.shields.io/nuget/dt/AutoSpan)](https://www.nuget.org/packages/AutoSpan/)
 [![Build](https://img.shields.io/github/actions/workflow/status/elhosayny/AutoSpan/ci.yml?label=Build&logo=github)](https://github.com/elhosayny/AutoSpan/actions/workflows/ci.yml)
 
 AutoSpan is a C# source generator that adds distributed tracing to interface-based services. Mark an interface with `[Traced]`, register its implementation with dependency injection, and AutoSpan generates a decorator that creates an `Activity` for each supported method call.
 
 AutoSpan creates spans using `System.Diagnostics.Activity`. An `ActivityListener` or an OpenTelemetry provider is responsible for collecting and exporting them.
+
+See the [documentation site](https://elhosayny.github.io/AutoSpan/) for feature explanations and usage examples. Site maintainers can find update and publishing instructions in [docs/site.md](docs/site.md).
 
 ## Getting started
 
@@ -42,6 +44,8 @@ public sealed class OrderService : IOrderService
 
 Only explicitly annotated parameters are added as tags: `order.type` is exported, while `customerId` is not. `[SpanTag]` without a name uses the parameter name; a custom name must be non-empty. Supported types are `string`, `bool`, `int`, `long`, and `double`, including nullable forms. Null values are skipped. Other annotated types produce a compilation error. Tags are added only when an activity exists and requests all data. Choose tag values carefully, since tracing providers may export them.
 
+Use `[SkipTracing]` on an interface method to [forward it without a span](site/features.md#selecting-methods-to-trace). Other methods on the `[Traced]` interface keep their default behavior.
+
 ### 3. Register the service
 
 ```csharp
@@ -76,7 +80,7 @@ This configuration requires the OpenTelemetry hosting, ASP.NET Core instrumentat
 - Synchronous methods and methods returning `void`, `Task`, `Task<T>`, `ValueTask`, or `ValueTask<T>`. Asynchronous spans remain open until the operation completes.
 - Error status and an `error.type` tag when a decorated call throws. The exception is rethrown; its message and unannotated method arguments are not exported by AutoSpan.
 - `AddAutoSpan()` integration for Microsoft dependency injection.
-- Direct use of generated decorators when dependency injection is not used.
+- Direct use of generated decorators when dependency injection is not used, including optional parameter defaults and `params` arrays on public methods.
 - An ASP.NET Core sample with an Aspire dashboard and an xUnit test project.
 
 ## Current limitations
@@ -92,7 +96,7 @@ This configuration requires the OpenTelemetry hosting, ASP.NET Core instrumentat
 
 ## Run the Aspire sample
 
-Install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) and the [Aspire CLI](https://aspire.dev/get-started/install-cli/), then run from the repository root:
+Install the [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0) and the [Aspire CLI](https://aspire.dev/get-started/install-cli/), then run from the repository root:
 
 ```sh
 aspire run
@@ -112,7 +116,7 @@ Press Ctrl+C to stop Aspire.
 
 ## Build and test
 
-The repository pins SDK `10.0.404` in `global.json`.
+The repository pins SDK `11.0.101` in `global.json`. The samples, tests, and package smoke consumer target `net11.0`. The generator still targets `netstandard2.0`; consuming AutoSpan does not require .NET 11.
 
 ```sh
 dotnet build AutoSpan.slnx -c Release
