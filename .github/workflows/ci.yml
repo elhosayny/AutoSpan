@@ -40,6 +40,6 @@ jobs:
             --source "$GITHUB_WORKSPACE/artifacts" \
             --packages "$RUNNER_TEMP/autospan-package-cache" \
             --no-cache -p:AutoSpanPackageVersion="$PACKAGE_VERSION"
-          dotnet run --project tests/AutoSpan.PackageSmoke -c Release --no-restore \
+          dotnet run --project tests/AutoSpan.PackageSmoke -c Release -f net11.0 --no-restore \
             -p:AutoSpanPackageVersion="$PACKAGE_VERSION"
 

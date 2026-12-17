@@ -13,7 +13,7 @@ These are representative, verified combinations, not an exhaustive support list.
 
 ## Reproduce the matrix
 
-Install Python 3 and both exact consumer SDKs (8.0.100 and 10.0.404) so they appear in `dotnet --list-sdks`. The repository build SDK in [global.json](https://github.com/elhosayny/AutoSpan/blob/main/global.json) also needs to be installed if it differs. From the repository root:
+Install Python 3 and both exact consumer SDKs (8.0.100 and 10.0.404) so they appear in `dotnet --list-sdks`. Also install the .NET 11 SDK pinned in [global.json](https://github.com/elhosayny/AutoSpan/blob/main/global.json) to pack the generator. The regular CI smoke test runs separately on `net11.0` with C# 8 and the shared ASP.NET Core framework. From the repository root:
 
 ```sh
 python scripts/verify-consumer-compatibility.py
