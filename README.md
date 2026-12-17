@@ -96,7 +96,7 @@ This configuration requires the OpenTelemetry hosting, ASP.NET Core instrumentat
 
 ## Run the Aspire sample
 
-Install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) and the [Aspire CLI](https://aspire.dev/get-started/install-cli/), then run from the repository root:
+Install the [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0) and the [Aspire CLI](https://aspire.dev/get-started/install-cli/), then run from the repository root:
 
 ```sh
 aspire run
@@ -116,7 +116,7 @@ Press Ctrl+C to stop Aspire.
 
 ## Build and test
 
-The repository pins SDK `10.0.404` in `global.json`.
+The repository pins SDK `11.0.101` in `global.json`. The samples, tests, and package smoke consumer target `net11.0`. The generator still targets `netstandard2.0`; consuming AutoSpan does not require .NET 11.
 
 ```sh
 dotnet build AutoSpan.slnx -c Release
