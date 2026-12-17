@@ -17,6 +17,26 @@ public sealed class TracingGenerator : IIncrementalGenerator
         "Interfaces {0} generate the same decorator '{1}'; rename an interface or move it to a different namespace",
         "AutoSpan", DiagnosticSeverity.Error, isEnabledByDefault: true);
 
+    private static readonly DiagnosticDescriptor UnsupportedInterface = new DiagnosticDescriptor(
+        "AS0002", "Unsupported traced interface", "Cannot trace interface '{0}': {1}",
+        "AutoSpan", DiagnosticSeverity.Error, isEnabledByDefault: true);
+
+    private static readonly DiagnosticDescriptor UnsupportedMember = new DiagnosticDescriptor(
+        "AS0003", "Unsupported traced member", "Cannot generate a tracing decorator for '{0}': {1}",
+        "AutoSpan", DiagnosticSeverity.Error, isEnabledByDefault: true);
+
+    private static readonly DiagnosticDescriptor InvalidSpanTag = new DiagnosticDescriptor(
+        "AS0004", "Invalid span tag", "Invalid [SpanTag] on parameter '{0}': {1}",
+        "AutoSpan", DiagnosticSeverity.Error, isEnabledByDefault: true);
+
+    private static readonly DiagnosticDescriptor InvalidSpanName = new DiagnosticDescriptor(
+        "AS0005", "Invalid span name", "Invalid [SpanName] on method '{0}': {1}",
+        "AutoSpan", DiagnosticSeverity.Error, isEnabledByDefault: true);
+
+    private static readonly DiagnosticDescriptor InvalidSpanKind = new DiagnosticDescriptor(
+        "AS0006", "Invalid span kind", "Invalid [SpanKind] on method '{0}': {1}",
+        "AutoSpan", DiagnosticSeverity.Error, isEnabledByDefault: true);
+
     /// <summary>Registers attribute generation, interface analysis, diagnostics, and source output.</summary>
     /// <param name="context">The Roslyn context used to configure the incremental pipeline.</param>
     public void Initialize(IncrementalGeneratorInitializationContext context)
@@ -25,13 +45,40 @@ public sealed class TracingGenerator : IIncrementalGenerator
         {
             output.AddSource("AutoSpan.TracedAttribute.g.cs", SourceText.From(AttributeSources.Traced, Encoding.UTF8));
             output.AddSource("AutoSpan.SpanTagAttribute.g.cs", SourceText.From(AttributeSources.SpanTag, Encoding.UTF8));
+            output.AddSource("AutoSpan.SpanKindAttribute.g.cs", SourceText.From(AttributeSources.SpanKind, Encoding.UTF8));
+            output.AddSource("AutoSpan.SpanNameAttribute.g.cs", SourceText.From(AttributeSources.SpanName, Encoding.UTF8));
+            output.AddSource("AutoSpan.SkipTracingAttribute.g.cs", SourceText.From(AttributeSources.SkipTracing, Encoding.UTF8));
         });
 
-        var interfaces = context.SyntaxProvider.ForAttributeWithMetadataName(
+        var analyses = context.SyntaxProvider.ForAttributeWithMetadataName(
                 "AutoSpan.TracedAttribute",
                 static (node, _) => node is InterfaceDeclarationSyntax,
                 static (context, _) => InterfaceAnalyzer.Analyze((INamedTypeSymbol)context.TargetSymbol))
+            .WithTrackingName("AutoSpan.Analysis");
+
+        var interfaces = analyses.Select(static (analysis, _) => analysis.Model)
             .WithTrackingName("AutoSpan.Interfaces");
+
+        var validation = analyses.Where(static analysis => !analysis.Diagnostics.IsEmpty)
+            .Select(static (analysis, _) => analysis.Diagnostics)
+            .Combine(context.CompilationProvider)
+            .WithTrackingName("AutoSpan.Validation");
+
+        context.RegisterSourceOutput(validation, static (output, input) =>
+        {
+            foreach (var error in input.Left)
+            {
+                output.ReportDiagnostic(Diagnostic.Create(error.Id switch
+                {
+                    "AS0002" => UnsupportedInterface,
+                    "AS0003" => UnsupportedMember,
+                    "AS0004" => InvalidSpanTag,
+                    "AS0005" => InvalidSpanName,
+                    "AS0006" => InvalidSpanKind,
+                    _ => throw new System.InvalidOperationException("Unexpected AutoSpan diagnostic ID.")
+                }, error.GetLocation(input.Right), error.Name, error.Remedy));
+            }
+        });
 
         var dependencyInjectionAvailable = context.CompilationProvider
             .Select(static (compilation, _) =>
@@ -39,7 +86,8 @@ public sealed class TracingGenerator : IIncrementalGenerator
                 && compilation.GetTypeByMetadataName("Microsoft.Extensions.DependencyInjection.IKeyedServiceProvider") != null)
             .WithTrackingName("AutoSpan.DependencyInjectionAvailable");
 
-        var allInterfaces = interfaces.Collect()
+        var supportedInterfaces = interfaces.Where(static model => model.Supported);
+        var allInterfaces = supportedInterfaces.Collect()
             .WithComparer(ModelCollectionComparer.Instance)
             .WithTrackingName("AutoSpan.AllInterfaces");
 
@@ -67,7 +115,7 @@ public sealed class TracingGenerator : IIncrementalGenerator
         });
 
         context.RegisterSourceOutput(
-            interfaces.Combine(allInterfaces).WithTrackingName("AutoSpan.Output"),
+            supportedInterfaces.Combine(allInterfaces).WithTrackingName("AutoSpan.Output"),
             static (output, input) =>
             {
                 if (!HasCollision(input.Left, input.Right))

@@ -14,14 +14,13 @@ internal static class ParameterAnalyzer
     private const string CallerFilePathAttributeName = "System.Runtime.CompilerServices.CallerFilePathAttribute";
     private const string CallerLineNumberAttributeName = "System.Runtime.CompilerServices.CallerLineNumberAttribute";
 
-    /// <summary>Captures parameter declarations and counts invalid tag annotations.</summary>
+    /// <summary>Captures parameter declarations and reports invalid tag annotations.</summary>
     /// <param name="method">The method whose parameters are analyzed.</param>
-    /// <param name="invalidTagCount">Receives the number of invalid tag annotations.</param>
+    /// <param name="diagnostics">Receives errors for invalid tag annotations.</param>
     /// <returns>Parameter models in declaration order.</returns>
-    public static ImmutableArray<ParameterModel> Analyze(IMethodSymbol method, out int invalidTagCount)
+    public static ImmutableArray<ParameterModel> Analyze(IMethodSymbol method, ImmutableArray<GeneratorDiagnostic>.Builder diagnostics)
     {
         var parameters = ImmutableArray.CreateBuilder<ParameterModel>();
-        invalidTagCount = 0;
         var attributeDefaults = SelectAttributeDefaults(method);
 
         foreach (var parameter in method.Parameters)
@@ -36,11 +35,12 @@ internal static class ParameterAnalyzer
                 tagName = tag.ConstructorArguments.Length == 0 ? parameter.Name : tag.ConstructorArguments[0].Value as string ?? "";
                 if (!validType || tagName.Length == 0)
                 {
-                    invalidTagCount++;
-                }
-
-                if (!validType)
-                {
+                    string remedy = !validType
+                        ? "use string, bool, int, long, double or a nullable supported type, or remove [SpanTag]"
+                        : "use a non-empty tag name or use [SpanTag] to use the parameter name";
+                    var location = tag.ApplicationSyntaxReference?.GetSyntax().GetLocation()
+                        ?? parameter.Locations.FirstOrDefault(candidate => candidate.IsInSource);
+                    diagnostics.Add(new GeneratorDiagnostic("AS0004", parameter.Name, remedy, location));
                     tagName = null;
                 }
             }

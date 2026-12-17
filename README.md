@@ -44,6 +44,8 @@ public sealed class OrderService : IOrderService
 
 Only explicitly annotated parameters are added as tags: `order.type` is exported, while `customerId` is not. `[SpanTag]` without a name uses the parameter name; a custom name must be non-empty. Supported types are `string`, `bool`, `int`, `long`, and `double`, including nullable forms. Null values are skipped. Other annotated types produce a compilation error. Tags are added only when an activity exists and requests all data. Choose tag values carefully, since tracing providers may export them.
 
+Use `[SkipTracing]` on an interface method to [forward it without a span](site/features.md#selecting-methods-to-trace). Other methods on the `[Traced]` interface keep their default behavior.
+
 ### 3. Register the service
 
 ```csharp
@@ -94,7 +96,7 @@ This configuration requires the OpenTelemetry hosting, ASP.NET Core instrumentat
 
 ## Run the Aspire sample
 
-Install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) and the [Aspire CLI](https://aspire.dev/get-started/install-cli/), then run from the repository root:
+Install the [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0) and the [Aspire CLI](https://aspire.dev/get-started/install-cli/), then run from the repository root:
 
 ```sh
 aspire run
@@ -114,7 +116,7 @@ Press Ctrl+C to stop Aspire.
 
 ## Build and test
 
-The repository pins SDK `10.0.404` in `global.json`.
+The repository pins SDK `11.0.101` in `global.json`. The samples, tests, and package smoke consumer target `net11.0`. The generator still targets `netstandard2.0`; consuming AutoSpan does not require .NET 11.
 
 ```sh
 dotnet build AutoSpan.slnx -c Release

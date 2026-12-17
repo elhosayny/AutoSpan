@@ -49,7 +49,8 @@ public sealed class GenericMethodTests
                 void Tagged<T>([SpanTag] int count, T untagged);
             }
             """;
-        var compilation = Compile(source, LanguageVersion.CSharp8);
+        var (compilation, diagnostics) = Compile(source, LanguageVersion.CSharp8);
+        Assert.Empty(diagnostics);
         Assert.Empty(compilation.GetDiagnostics().Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error));
     }
 
@@ -59,18 +60,18 @@ public sealed class GenericMethodTests
     [InlineData("void M<TracedExample>();")]
     public void OtherUnsupportedSignaturesStillFail(string member)
     {
-        var compilation = Compile("using AutoSpan; [Traced] public interface IExample { " + member + " }", LanguageVersion.CSharp8);
-        Assert.Contains(compilation.GetDiagnostics(), diagnostic => diagnostic.Id == "CS1029" && diagnostic.GetMessage().Contains("AutoSpan supports"));
+        var (_, diagnostics) = Compile("using AutoSpan; [Traced] public interface IExample { " + member + " }", LanguageVersion.CSharp8);
+        Assert.Equal("AS0003", Assert.Single(diagnostics).Id);
     }
 
     [Fact]
     public void GenericTypeParameterCannotBeTagged()
     {
-        var compilation = Compile("using AutoSpan; [Traced] public interface IExample { void M<T>([SpanTag] T value); }", LanguageVersion.CSharp8);
-        Assert.Contains(compilation.GetDiagnostics(), diagnostic => diagnostic.Id == "CS1029" && diagnostic.GetMessage().Contains("SpanTag"));
+        var (_, diagnostics) = Compile("using AutoSpan; [Traced] public interface IExample { void M<T>([SpanTag] T value); }", LanguageVersion.CSharp8);
+        Assert.Equal("AS0004", Assert.Single(diagnostics).Id);
     }
 
-    private static Compilation Compile(string source, LanguageVersion version)
+    private static (Compilation Compilation, System.Collections.Immutable.ImmutableArray<Diagnostic> Diagnostics) Compile(string source, LanguageVersion version)
     {
         var options = new CSharpParseOptions(version);
         var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator)
@@ -78,7 +79,7 @@ public sealed class GenericMethodTests
         var compilation = CSharpCompilation.Create("Consumer", new[] { CSharpSyntaxTree.ParseText(source, options) }, references,
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
         GeneratorDriver driver = CSharpGeneratorDriver.Create(new[] { new TracingGenerator().AsSourceGenerator() }, parseOptions: options);
-        driver.RunGeneratorsAndUpdateCompilation(compilation, out var output, out _);
-        return output;
+        driver.RunGeneratorsAndUpdateCompilation(compilation, out var output, out var diagnostics);
+        return (output, diagnostics);
     }
 }

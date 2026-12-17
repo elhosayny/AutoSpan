@@ -4,3 +4,5 @@
   href: getting-started.md
 - name: Features and limitations
   href: features.md
+- name: Consumer compatibility
+  href: compatibility.md

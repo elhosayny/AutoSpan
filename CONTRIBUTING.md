@@ -45,6 +45,24 @@ The test project links generator source files with different implicit imports. C
 - Preserve the privacy contract: export parameters only when marked with `[SpanTag]` and do not export exception messages.
 - Add or update tests for behavior changes, including diagnostics and generated-code compatibility when applicable. Document user-facing changes and limitations.
 
+## Local agent test hooks
+
+Codex and Claude Code share a read-only `Stop` hook. It compares your checked-out worktree, including branch commits and local edits, with the merge base of your local `origin/main`. When production C# under `src/` changes, it expects a new or behaviorally edited xUnit test or package smoke scenario. New or behaviorally edited scenarios should separate fixture setup, the operation under test, and assertions with `// Arrange`, `// Act`, and `// Assert` comments in that order. It does not impose formatting on untouched tests.
+
+- Install Node.js 20+ and Git on the machine running the agent (Windows PowerShell works without WSL). Fetch `origin/main` before starting work.
+- **Codex:** open the repository as a trusted project, then review and trust the hook in `/hooks`. The configuration is in `.codex/hooks.json`.
+- **Claude Code:** use the project configuration in `.claude/settings.json` and review it in `/hooks`. Use a current Claude Code version with [exec-form command hooks](https://code.claude.com/docs/en/hooks#exec-form-and-shell-form). For an end-to-end check, open a disposable worktree with a production C# edit but no test change, then start a Claude Code session there and ask it to finish without modifying files. Verify it reports the missing-test prompt on its first stop.
+- The first stop can ask the agent to add or structure a test and run `dotnet test`. A second stop reports the remaining issue instead of looping. The check is branch-level and recognizes the repository's ordinary xUnit `[Fact]`/`[Theory]` declarations and package smoke entry point; it cannot judge whether a test proves the intended behavior. Review and CI still do that.
+- The package smoke test is one scenario: if you change the behavior of `Program.cs`'s explicit, static `Main`, add the three markers to that method. Supported return types are `void`, `int`, `Task`, and `Task<int>`; the hook does not count top-level statements.
+- The delta check shares one time budget across all Git calls. If it cannot finish, it warns instead of blocking the agent.
+- Run the hook's regression tests with `node --test scripts/check-agent-tests.test.mjs`. These local coding hooks do not change the read-only Claude GitHub review workflow.
+
+## Automated Claude Code review
+
+The Claude Code Review workflow posts advisory feedback on same-repository, non-bot pull requests targeting `main`, once they are ready for review. Drafts are skipped. The workflow posts one tracking comment and updates it when commits are pushed to a ready pull request. Fork and bot PRs do not send code to Claude through this workflow. The review does not run PR code, replace CI, or approve or merge changes. The workflow reads [REVIEW.md](REVIEW.md) from the pull request's base commit, so changes to the guide apply to future reviews after merge. If the guide is absent on the base, the built-in criteria still apply.
+
+A maintainer must install the [Claude Code GitHub app](https://github.com/apps/claude) on the repository and configure one Actions secret in **Settings → Secrets and variables → Actions**: `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN`. The app installation provides GitHub access, not model credentials. See [Anthropic's setup guide](https://github.com/anthropics/claude-code-action/blob/main/docs/setup.md) for credential options. Once configured, open or update a same-repository PR and verify that the Actions job and review comment appear.
+
 ## Submit a pull request
 
 1. Fork the repository, create a branch, and make a focused change.

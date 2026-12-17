@@ -1,0 +1,2 @@
+# Source Link checksums must match the bytes GitHub serves.
+/src/AutoSpan/**/*.cs text eol=lf

@@ -36,4 +36,49 @@ internal static class AttributeSources
         }
     }
     """ + "\n";
+
+    public const string SkipTracing = Header + """
+    namespace AutoSpan
+    {
+        /// <summary>Forwards the method without creating an activity.</summary>
+        [global::System.AttributeUsage(
+            global::System.AttributeTargets.Method,
+            Inherited = false)]
+        internal sealed class SkipTracingAttribute : global::System.Attribute
+        {
+        }
+    }
+    """ + "\n";
+
+    public const string SpanKind = Header + """
+    namespace AutoSpan
+    {
+        /// <summary>Sets the activity kind for a method on a traced interface.</summary>
+        [global::System.AttributeUsage(
+            global::System.AttributeTargets.Method,
+            Inherited = false)]
+        internal sealed class SpanKindAttribute : global::System.Attribute
+        {
+            /// <summary>Uses the specified kind instead of Internal.</summary>
+            /// <param name="kind">A defined activity kind.</param>
+            public SpanKindAttribute(global::System.Diagnostics.ActivityKind kind) { }
+        }
+    }
+    """ + "\n";
+
+    public const string SpanName = Header + """
+    namespace AutoSpan
+    {
+        /// <summary>Overrides the activity name for a method on a traced interface.</summary>
+        [global::System.AttributeUsage(
+            global::System.AttributeTargets.Method,
+            Inherited = false)]
+        internal sealed class SpanNameAttribute : global::System.Attribute
+        {
+            /// <summary>Uses the specified activity name instead of the default interface and method name.</summary>
+            /// <param name="name">A non-empty, non-whitespace activity name.</param>
+            public SpanNameAttribute(string name) { }
+        }
+    }
+    """ + "\n";
 }

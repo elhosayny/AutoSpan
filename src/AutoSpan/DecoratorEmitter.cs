@@ -4,7 +4,7 @@ using Microsoft.CodeAnalysis.CSharp;
 
 namespace AutoSpan;
 
-/// <summary>Renders a decorator or an explicit compilation error from an analyzed interface.</summary>
+/// <summary>Renders a decorator from a supported interface.</summary>
 internal static class DecoratorEmitter
 {
     /// <summary>Escapes an identifier for use in generated C#.</summary>
@@ -16,7 +16,7 @@ internal static class DecoratorEmitter
     /// <returns>The formatted C# string literal.</returns>
     private static string Literal(string value) => SymbolDisplay.FormatLiteral(value, true);
 
-    /// <summary>Renders the decorator source and any signature or tag errors.</summary>
+    /// <summary>Renders the decorator source.</summary>
     /// <param name="model">The interface model to process.</param>
     /// <returns>The generated source text.</returns>
     public static string Emit(InterfaceModel model)
@@ -30,19 +30,7 @@ internal static class DecoratorEmitter
             source.Indent();
         }
 
-        if (!model.Supported)
-        {
-            source.WriteDirective("#error AutoSpan supports non-generic top-level interfaces without inheritance, containing instance methods with by-value parameters, non-ref returns and C# 8-compatible generic constraints. Method type parameters cannot have the decorator's name.");
-        }
-        else
-        {
-            for (int i = 0; i < model.InvalidTagCount; i++)
-            {
-                source.WriteDirective("#error AutoSpan SpanTag requires a supported parameter type and a non-empty tag name.");
-            }
-
-            WriteDecorator(source, model);
-        }
+        WriteDecorator(source, model);
 
         if (model.NamespaceName.Length != 0)
         {
@@ -60,11 +48,14 @@ internal static class DecoratorEmitter
         string className = Id(model.ClassName);
         string sourceName = UniqueMemberName(model, "Source");
         string innerName = UniqueMemberName(model, "_inner");
-        source.WriteLine("/// <summary>Wraps a service and creates an activity for each method call.</summary>");
+        source.WriteLine("/// <summary>Wraps a service and creates activities for traced methods.</summary>");
         source.WriteLine($"{model.Accessibility} sealed class {className} : {model.FullName}");
         source.WriteLine("{");
         source.Indent();
-        source.WriteLine($"private static readonly global::System.Diagnostics.ActivitySource {sourceName} = new global::System.Diagnostics.ActivitySource({Literal(model.AssemblyName)});");
+        if (model.Methods.Any(method => !method.SkipTracing))
+        {
+            source.WriteLine($"private static readonly global::System.Diagnostics.ActivitySource {sourceName} = new global::System.Diagnostics.ActivitySource({Literal(model.AssemblyName)});");
+        }
         source.WriteLine($"private readonly {model.FullName} {innerName};");
         source.WriteLine();
         source.WriteLine("/// <summary>Creates a tracing decorator for the specified service.</summary>");
@@ -85,7 +76,7 @@ internal static class DecoratorEmitter
         source.WriteLine("}");
     }
 
-    /// <summary>Writes a forwarding method with activity, tag, and exception handling.</summary>
+    /// <summary>Writes a forwarding method, optionally wrapping the call in an activity.</summary>
     /// <param name="source">The writer receiving the generated source.</param>
     /// <param name="method">The method to analyze or render.</param>
     /// <param name="model">The interface model to process.</param>
@@ -106,7 +97,7 @@ internal static class DecoratorEmitter
             + parameter.Type + " " + Id(parameter.Name)
             + (!explicitImplementation && parameter.DefaultValueAttribute == null && parameter.DefaultValue != null ? " = " + parameter.DefaultValue : "")));
         string arguments = string.Join(", ", method.Parameters.Select(parameter => Id(parameter.Name)));
-        string asyncModifier = method.IsAsync ? "async " : "";
+        string asyncModifier = method.IsAsync && !method.SkipTracing ? "async " : "";
         string typeArguments = method.TypeParameters.Length == 0 ? "" : "<" + string.Join(", ", method.TypeParameters.Select(Id)) + ">";
 
         source.WriteLine();
@@ -136,7 +127,18 @@ internal static class DecoratorEmitter
 
         source.WriteLine("{");
         source.Indent();
-        source.WriteLine($"using (var {activityName} = {model.DecoratorType}.{sourceName}.StartActivity({Literal(model.Name + "." + method.Name)}))");
+        string call = $"this.{innerName}.{Id(method.Name)}{typeArguments}({arguments})";
+        if (method.SkipTracing)
+        {
+            source.WriteLine(method.ReturnsVoid ? $"{call};" : $"return {call};");
+            source.Unindent();
+            source.WriteLine("}");
+            return;
+        }
+
+        string spanName = method.ActivityNameOverride ?? model.Name + "." + method.Name;
+        string kindArgument = method.ActivityKind == null ? "" : ", global::System.Diagnostics.ActivityKind." + method.ActivityKind;
+        source.WriteLine($"using (var {activityName} = {model.DecoratorType}.{sourceName}.StartActivity({Literal(spanName)}{kindArgument}))");
         source.WriteLine("{");
         source.Indent();
 
@@ -161,7 +163,7 @@ internal static class DecoratorEmitter
         source.Indent();
         string prefix = method.IsAsync ? (method.HasResult ? "return await " : "await ") : (method.ReturnsVoid ? "" : "return ");
         string suffix = method.IsAsync ? ".ConfigureAwait(false)" : "";
-        source.WriteLine($"{prefix}this.{innerName}.{Id(method.Name)}{typeArguments}({arguments}){suffix};");
+        source.WriteLine($"{prefix}{call}{suffix};");
         source.Unindent();
         source.WriteLine("}");
         source.WriteLine($"catch (global::System.Exception {exceptionName})");
