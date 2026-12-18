@@ -32,6 +32,7 @@ internal static class InterfaceAnalyzer
 
         var diagnostics = ImmutableArray.CreateBuilder<GeneratorDiagnostic>();
         var methods = ImmutableArray.CreateBuilder<MethodModel>();
+        var properties = ImmutableArray.CreateBuilder<(string Name, string Type, string? PropertyFlow, string? ReturnFlow)>();
         string? interfaceRemedy = symbol.ContainingType != null ? "move it to namespace scope"
             : symbol.Arity != 0 ? "use a non-generic interface"
             : symbol.AllInterfaces.Length != 0 ? "declare the traced methods on an interface without base interfaces"
@@ -47,6 +48,21 @@ internal static class InterfaceAnalyzer
             {
                 if (member is IMethodSymbol accessor && accessor.AssociatedSymbol != null)
                 {
+                    continue;
+                }
+
+                if (member is IPropertySymbol property)
+                {
+                    string? remedy = PropertyRemedy(property);
+                    if (remedy != null)
+                    {
+                        diagnostics.Add(new GeneratorDiagnostic("AS0003", property.Name, remedy, SourceLocation(property)));
+                    }
+                    else
+                    {
+                        properties.Add((property.Name, SymbolTypeName.Format(property.Type),
+                            FlowAttribute(property.GetAttributes()), FlowAttribute(property.GetMethod!.GetReturnTypeAttributes())));
+                    }
                     continue;
                 }
 
@@ -114,9 +130,34 @@ internal static class InterfaceAnalyzer
         bool supported = !diagnostics.Any(diagnostic => diagnostic.BlocksGeneration);
         var model = new InterfaceModel(hint, fullName, name, className, namespaceName, symbol.ContainingAssembly.Name,
             symbol.DeclaredAccessibility == Accessibility.Public ? "public" : "internal", supported,
-            supported ? methods.ToImmutable() : ImmutableArray<MethodModel>.Empty);
+            supported ? methods.ToImmutable() : ImmutableArray<MethodModel>.Empty,
+            supported ? properties.ToImmutable() : ImmutableArray<(string, string, string?, string?)>.Empty);
         return new InterfaceAnalysis(model, diagnostics.ToImmutable());
     }
+
+    private static string? FlowAttribute(ImmutableArray<AttributeData> attributes) =>
+        attributes.Select(a => a.AttributeClass?.ToDisplayString()).FirstOrDefault(name =>
+            name is "System.Diagnostics.CodeAnalysis.MaybeNullAttribute" or "System.Diagnostics.CodeAnalysis.NotNullAttribute");
+
+    private static string? PropertyRemedy(IPropertySymbol property) =>
+        property.IsIndexer ? "replace the indexer with an ordinary instance method"
+        : property.IsStatic ? "use an instance property"
+        : property.SetMethod != null || property.GetMethod == null ? "use a get-only property without set or init"
+        : property.DeclaredAccessibility != Accessibility.Public || property.GetMethod.DeclaredAccessibility != Accessibility.Public
+            ? "use a public property with a public getter"
+        : !property.GetMethod.IsAbstract ? "declare an abstract getter without a default implementation"
+        : property.RefKind != RefKind.None ? "return by value instead of by reference"
+        : RequiresUnsafe(property.Type) ? "use a property type that does not require unsafe code"
+        : null;
+
+    private static bool RequiresUnsafe(ITypeSymbol type) => type switch
+    {
+        IPointerTypeSymbol or IFunctionPointerTypeSymbol => true,
+        IArrayTypeSymbol array => RequiresUnsafe(array.ElementType),
+        INamedTypeSymbol named => named.TypeArguments.Any(RequiresUnsafe)
+            || (named.ContainingType != null && RequiresUnsafe(named.ContainingType)),
+        _ => false
+    };
 
     /// <summary>Reads the optional compile-time activity name and validates it at the annotation.</summary>
     private static string? GetActivityName(IMethodSymbol method, ImmutableArray<GeneratorDiagnostic>.Builder diagnostics)

@@ -11,6 +11,7 @@ internal static class Program
 {
     private static async Task Main()
     {
+        // Arrange
         var stopped = new List<Activity>();
         using var listener = new ActivityListener
         {
@@ -35,6 +36,16 @@ internal static class Program
 
         IOrderService service = new TracedOrderService(new OrderService());
 #endif
+
+        // Act
+        int first = service.Count;
+        int second = service.Count;
+
+        // Assert
+        if (first != 1 || second != 2 || stopped.Count != 0)
+        {
+            throw new InvalidOperationException("The packaged getter must forward each read without tracing.");
+        }
 
         if (await service.CountAsync("standard", "private customer") != 42)
         {

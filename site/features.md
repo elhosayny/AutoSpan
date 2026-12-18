@@ -97,13 +97,28 @@ builder.Services.AddLibraryTracing();
 
 If the host also declares its own traced interfaces, call the host's `AddAutoSpan()` as well. If the library uses no DI helper, the host can explicitly register the generated decorator in a factory instead, provided the annotated interface (and therefore the decorator) is public. When configuring OpenTelemetry, subscribe to the **class library's assembly name** to export spans from its decorators.
 
+## Get-only properties
+
+```csharp
+[AutoSpan.Traced]
+public interface IQueue
+{
+    int Count { get; }
+    System.Threading.Tasks.Task DrainAsync();
+}
+```
+
+Whether constructed directly or through `AddAutoSpan`, `TracedQueue` forwards each `Count` read once, without caching. The getter runs under the caller's current activity. AutoSpan creates no span, tags or events for it and propagates the original value or exception without recording the value or exception message. `DrainAsync` still produces the `IQueue.DrainAsync` span.
+
 ## Supported signatures
 
 Interfaces must be top-level, non-generic, and have no inherited interfaces. They may contain instance methods with by-value parameters and non-ref returns, including generic methods with C# 8-compatible constraints. Synchronous values, `void`, `Task`, `Task<T>`, `ValueTask`, and `ValueTask<T>` are supported.
 
-Properties, events, static methods, and other unsupported forms produce a compilation error. A generic method type parameter cannot have the generated decorator's name. Interfaces in the same namespace must produce distinct decorator names; for example, `IOrder` and `Order` conflict.
+Only public abstract get-only instance properties returning by value are supported. Setters, `init`, indexers, `ref` or `ref readonly` returns, unsafe property types, non-public properties, static properties and default implementations produce `AS0003`.
 
-Public decorator methods preserve optional defaults and `params` arrays. A method named like its decorator is implemented explicitly and must be called through the interface.
+Events and static methods are unsupported. A generic method type parameter cannot have the generated decorator's name. Interfaces in the same namespace must produce distinct decorator names; for example, `IOrder` and `Order` conflict.
+
+Public decorator methods preserve optional defaults and `params` arrays. A method or property named like its decorator is implemented explicitly. Access it through the interface.
 
 See the [interface shape proposal](interface-shape-proposal.md) for an exploratory comparison of possible future support. It does not change the restrictions above.
 
