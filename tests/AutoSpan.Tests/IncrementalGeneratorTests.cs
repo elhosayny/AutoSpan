@@ -83,10 +83,13 @@ public sealed class IncrementalGeneratorTests
         Assert.Contains("StartActivity(\"order.submit\", global::System.Diagnostics.ActivityKind.Client)", Decorator(driver));
     }
 
-    [Fact]
-    public void UpdatesValidationLocationAfterAnEditAndRemovesItAfterCorrection()
+    [Theory]
+    [InlineData("[SpanTag] object value", "[SpanTag] string value", "AS0004")]
+    [InlineData("[SpanTag] int id, [SpanTag(\"id\")] int next", "[SpanTag] int id, [SpanTag] int next", "AS0007")]
+    public void UpdatesValidationLocationAfterAnEditAndRemovesItAfterCorrection(string parameters, string corrected, string id)
     {
-        const string source = "using AutoSpan; [Traced] public interface IExample { void M([SpanTag] object value); }";
+        // Arrange
+        string source = "using AutoSpan; [Traced] public interface IExample { void M(" + parameters + "); }";
         var options = new CSharpParseOptions(LanguageVersion.CSharp8);
         var originalTree = CSharpSyntaxTree.ParseText(source, options, path: "Example.cs");
         var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator)
@@ -96,21 +99,23 @@ public sealed class IncrementalGeneratorTests
         GeneratorDriver driver = CSharpGeneratorDriver.Create(
             new[] { new TracingGenerator().AsSourceGenerator() }, parseOptions: options);
 
-        driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out _, out var diagnostics);
-        var original = Assert.Single(diagnostics);
-        Assert.Equal("AS0004", original.Id);
-        Assert.Equal(0, original.Location.GetLineSpan().StartLinePosition.Line);
-
         var movedTree = CSharpSyntaxTree.ParseText("\n\n" + source, options, path: "Example.cs");
         var moved = compilation.ReplaceSyntaxTree(originalTree, movedTree);
-        driver = driver.RunGeneratorsAndUpdateCompilation(moved, out _, out diagnostics);
-        var movedError = Assert.Single(diagnostics);
-        Assert.Equal("AS0004", movedError.Id);
-        Assert.Same(movedTree, movedError.Location.SourceTree);
-        Assert.Equal(2, movedError.Location.GetLineSpan().StartLinePosition.Line);
+        var fixedTree = CSharpSyntaxTree.ParseText(source.Replace(parameters, corrected), options, path: "Example.cs");
 
-        var fixedTree = CSharpSyntaxTree.ParseText(source.Replace("object value", "string value"), options, path: "Example.cs");
-        driver.RunGeneratorsAndUpdateCompilation(moved.ReplaceSyntaxTree(movedTree, fixedTree), out var output, out diagnostics);
+        // Act
+        driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out _, out var initial);
+        driver = driver.RunGeneratorsAndUpdateCompilation(moved, out _, out var relocated);
+        driver.RunGeneratorsAndUpdateCompilation(moved.ReplaceSyntaxTree(movedTree, fixedTree), out var output, out var diagnostics);
+
+        // Assert
+        var original = Assert.Single(initial);
+        Assert.Equal(id, original.Id);
+        Assert.Equal(0, original.Location.GetLineSpan().StartLinePosition.Line);
+        var movedDiagnostic = Assert.Single(relocated);
+        Assert.Equal(id, movedDiagnostic.Id);
+        Assert.Same(movedTree, movedDiagnostic.Location.SourceTree);
+        Assert.Equal(2, movedDiagnostic.Location.GetLineSpan().StartLinePosition.Line);
         Assert.Empty(diagnostics);
         Assert.NotNull(output.GetTypeByMetadataName("TracedExample"));
     }

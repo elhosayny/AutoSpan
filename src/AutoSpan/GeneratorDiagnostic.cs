@@ -3,9 +3,11 @@ using Microsoft.CodeAnalysis.Text;
 
 namespace AutoSpan;
 
-/// <summary>Stores an error and its source coordinates without retaining compiler objects.</summary>
+/// <summary>Stores a diagnostic and its source coordinates without retaining compiler objects.</summary>
 internal readonly struct GeneratorDiagnostic
 {
+    public const string DuplicateSpanTagId = "AS0007";
+
     private readonly string? _path;
     private readonly TextSpan _span;
     private readonly LinePositionSpan _lines;
@@ -31,6 +33,7 @@ internal readonly struct GeneratorDiagnostic
     }
 
     public string Id { get; }
+    public bool BlocksGeneration => Id != DuplicateSpanTagId;
     public string Name { get; }
     public string Remedy { get; }
 
