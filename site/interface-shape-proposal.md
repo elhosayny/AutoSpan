@@ -1,6 +1,6 @@
 # Proposal: additional interface shapes
 
-**Status: exploratory.** This note describes options, not supported features. AutoSpan still rejects inherited and generic interfaces with `AS0002`, and properties with `AS0003`. See [Features and limitations](features.md) for what works today.
+**Status: partially implemented.** AutoSpan now forwards [simple get-only properties](features.md#get-only-properties) without tracing. Other property shapes still produce `AS0003`. Inherited and generic interfaces remain exploratory and produce `AS0002`.
 
 ## Options at a glance
 
@@ -42,7 +42,7 @@ public interface IOrderSummary
 }
 ```
 
-A decorator could forward `Count` as `public int Count => inner.Count;` while keeping the existing tracing behavior for `RefreshAsync`. That makes interfaces with simple properties usable without adding a span for every getter. A later proposal could make accessor tracing explicit; useful examples include expensive or remote getters, not every auto-property.
+The decorator forwards `Count` directly while keeping the existing tracing behavior for `RefreshAsync`. A later proposal could make accessor tracing explicit for expensive or remote getters.
 
 **Open decisions:** If opting in, specify the annotation target, how getter and setter spans would be named, and whether accessors can opt out independently. Don't export returned values or automatically tag a setter's incoming value. Defer setters, indexers, events, static/interface defaults, and by-ref properties until they have their own forwarding, tracing, and privacy tests. Check a getter against a same-name or accessor-name collision and ensure exceptions are propagated unchanged.
 
@@ -66,7 +66,7 @@ A hypothetical `TracedStore<T> : IStore<T> where T : class` can accept `IStore<T
 
 - Keep the generator on its existing target and Roslyn reference. Compile any proposed generated shapes as C# 8, check value-based invalidation, and verify an independent packaged consumer. Existing supported signatures, span names, error handling, and DI registrations must remain unchanged.
 - Export arguments only through an explicit `[SpanTag]` on a supported parameter. Do not export exception messages, return values, or property values. Test preservation of synchronous throws, asynchronous completion and cancellation, and absence of unexpected spans or tags.
-- Prefer a narrow follow-up for forwarding simple getters first. Scope a separate inheritance follow-up only after choosing the attribute and naming rules. Treat generic decorators and open-generic DI as separate proposals.
+- Scope a separate inheritance follow-up only after choosing the attribute and naming rules. Treat generic decorators and open-generic DI as separate proposals.
 - Keep the current restriction when an adapter is sufficient: expose a small method-only interface (for example `GetCount()` or `FindOrder(int id)`) and explicitly delegate to the richer service. Adapters add glue but keep tracing behavior, naming, and dependencies visible.
 
 No change to the generator, diagnostics, or DI is proposed for this documentation PR.

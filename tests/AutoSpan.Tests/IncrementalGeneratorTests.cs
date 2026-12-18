@@ -84,6 +84,35 @@ public sealed class IncrementalGeneratorTests
     }
 
     [Fact]
+    public void GetterTypeEditInvalidatesCachedOutput()
+    {
+        // Arrange
+        const string source = "#nullable enable\n[AutoSpan.Traced] public interface IQueue { string Label { get; } }";
+        var options = new CSharpParseOptions(LanguageVersion.CSharp8);
+        var tree = CSharpSyntaxTree.ParseText(source, options);
+        var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator)
+            .Select(path => MetadataReference.CreateFromFile(path));
+        var compilation = CSharpCompilation.Create("Consumer", new[] { tree }, references,
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+        GeneratorDriver driver = CSharpGeneratorDriver.Create(
+            new[] { new TracingGenerator().AsSourceGenerator() }, parseOptions: options,
+            driverOptions: new GeneratorDriverOptions(IncrementalGeneratorOutputKind.None, trackIncrementalGeneratorSteps: true));
+        driver = Run(driver, compilation);
+
+        // Act
+        var unchanged = Run(driver, compilation.ReplaceSyntaxTree(tree, CSharpSyntaxTree.ParseText(source + " ", options)));
+        var edited = CSharpSyntaxTree.ParseText(source.Replace("string Label", "string? Label"), options);
+        var changed = Run(unchanged, compilation.ReplaceSyntaxTree(tree, edited));
+
+        // Assert
+        AssertReasons(unchanged, "AutoSpan.Output", IncrementalStepRunReason.Cached);
+        Assert.Contains("string @Label", Decorator(unchanged));
+        AssertReasons(changed, "AutoSpan.Output", IncrementalStepRunReason.Modified);
+        Assert.Contains("string? @Label", Decorator(changed));
+        Assert.DoesNotContain("ActivitySource", Decorator(changed));
+    }
+
+    [Fact]
     public void UpdatesValidationLocationAfterAnEditAndRemovesItAfterCorrection()
     {
         const string source = "using AutoSpan; [Traced] public interface IExample { void M([SpanTag] object value); }";
