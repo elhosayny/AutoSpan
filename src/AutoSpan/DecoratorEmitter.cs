@@ -40,7 +40,7 @@ internal static class DecoratorEmitter
         return source.ToString();
     }
 
-    /// <summary>Writes the decorator type, its fields, constructor, and methods.</summary>
+    /// <summary>Writes the decorator type and its members.</summary>
     /// <param name="source">The writer receiving the generated source.</param>
     /// <param name="model">The interface model to process.</param>
     private static void WriteDecorator(SourceWriter source, InterfaceModel model)
@@ -66,6 +66,48 @@ internal static class DecoratorEmitter
         source.WriteLine($"this.{innerName} = inner ?? throw new global::System.ArgumentNullException(nameof(inner));");
         source.Unindent();
         source.WriteLine("}");
+
+        foreach (var property in model.Properties)
+        {
+            bool explicitImplementation = property.Name == model.ClassName;
+            string modifiers = explicitImplementation ? "" : property.Name switch
+            {
+                // C# treats object.Finalize as a destructor, not a member hidden by a property.
+                "Equals" or "GetHashCode" or "GetType" or "ToString" or "ReferenceEquals" or "MemberwiseClone" => "public new ",
+                _ => "public "
+            };
+            string qualifier = explicitImplementation ? model.FullName + "." : "";
+            string name = Id(property.Name);
+            source.WriteLine();
+            // C# 8 ignores getter return attributes on property reads. Mirror them on the
+            // property for direct callers, even when Roslyn sees a stricter interface getter.
+            string? flow = property.PropertyFlow ?? (explicitImplementation ? null : property.ReturnFlow);
+            bool promoteMaybeNull = property.PropertyFlow == null && flow == "System.Diagnostics.CodeAnalysis.MaybeNullAttribute";
+            if (promoteMaybeNull)
+            {
+                source.WriteLine("#pragma warning disable CS8766");
+            }
+            source.WriteLine("/// <inheritdoc/>");
+            if (flow != null)
+            {
+                source.WriteLine($"[global::{flow}]");
+            }
+            string signature = $"{modifiers}{property.Type} {qualifier}{name}";
+            string read = $"this.{innerName}.{name}";
+            if (property.ReturnFlow is string returnFlow)
+            {
+                string assertion = returnFlow == "System.Diagnostics.CodeAnalysis.NotNullAttribute" ? "!" : "";
+                source.WriteLine($"{signature} {{ [return: global::{returnFlow}] get => {read}{assertion}; }}");
+            }
+            else
+            {
+                source.WriteLine($"{signature} => {read};");
+            }
+            if (promoteMaybeNull)
+            {
+                source.WriteLine("#pragma warning restore CS8766");
+            }
+        }
 
         foreach (var method in model.Methods)
         {
@@ -199,13 +241,14 @@ internal static class DecoratorEmitter
         return name;
     }
 
-    /// <summary>Finds a field name that does not collide with the decorator or its methods.</summary>
+    /// <summary>Finds a field name that does not collide with the decorator or its members.</summary>
     /// <param name="model">The interface model to process.</param>
     /// <param name="name">The name to use or analyze.</param>
-    /// <returns>A field name that does not collide with the decorator or its methods.</returns>
+    /// <returns>A field name that does not collide with the decorator or its members.</returns>
     private static string UniqueMemberName(InterfaceModel model, string name)
     {
-        while (name == model.ClassName || model.Methods.Any(method => method.Name == name))
+        while (name == model.ClassName || model.Methods.Any(method => method.Name == name)
+            || model.Properties.Any(property => property.Name == name))
         {
             name += "_";
         }

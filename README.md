@@ -83,13 +83,27 @@ This configuration requires the OpenTelemetry hosting, ASP.NET Core instrumentat
 - Direct use of generated decorators when dependency injection is not used, including optional parameter defaults and `params` arrays on public methods.
 - An ASP.NET Core sample with an Aspire dashboard and an xUnit test project.
 
+### Get-only properties
+
+```csharp
+[AutoSpan.Traced]
+public interface IQueue
+{
+    int Count { get; }
+    System.Threading.Tasks.Task DrainAsync();
+}
+```
+
+`TracedQueue` reads `Count` from the wrapped queue once per access, without caching or tracing it. Only `DrainAsync` creates a span. AutoSpan does not export getter values or exception messages.
+
 ## Current limitations
 
 - `[Traced]` applies to **interfaces**, not implementation classes or individual methods.
 - Interfaces must be top-level and non-generic, with no inherited interfaces.
-- Supported interfaces contain instance methods, including generic methods with C# 8-compatible constraints, with by-value parameters and non-`ref` returns. Properties, events, static methods, and other unsupported members produce a compilation error.
+- Instance methods must have by-value parameters and non-`ref` returns. Generic methods with C# 8-compatible constraints are supported.
+- Properties must be public, abstract, get-only instance properties returning by value. Setters, `init`, indexers, default getters, unsafe property types, events and static members are unsupported.
 - A generic method's type parameters cannot have the generated decorator's name (for example, `TracedOrderService`).
-- A method with the same name as its generated decorator is implemented explicitly and must be called through the interface.
+- A method or property named like its generated decorator is implemented explicitly. Access it through the interface.
 - Interfaces in the same namespace must generate distinct decorator names. For example, `IOrder` and `Order` both generate `TracedOrder`; error `AS0001` identifies the conflict. Rename an interface or move it to a different namespace.
 - Calls must pass through the generated decorator to be traced. Calls made directly to the implementation, including calls between its own methods, bypass it.
 - Generated tracing code uses `Activity` APIs that must be available to the consuming application.

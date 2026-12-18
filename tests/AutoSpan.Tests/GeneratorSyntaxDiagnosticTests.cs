@@ -6,6 +6,137 @@ using Xunit;
 public sealed class GeneratorSyntaxDiagnosticTests
 {
     [Fact]
+    public void GettersHidingObjectMembersCompileWithWarningsAsErrorsInCSharp8()
+    {
+        // Arrange
+        const string source = """
+            [AutoSpan.Traced] public interface IQueue
+            {
+                int Count { get; }
+                int GetType { get; }
+                int ToString { get; }
+                int Equals { get; }
+                int GetHashCode { get; }
+                int ReferenceEquals { get; }
+                int MemberwiseClone { get; }
+                int Finalize { get; }
+                int TracedQueue { get; }
+                System.Threading.Tasks.Task DrainAsync();
+            }
+            public class Consumer
+            {
+                public int Read(TracedQueue queue) => queue.Count + queue.GetType + queue.ToString
+                    + queue.Equals + queue.GetHashCode + queue.ReferenceEquals + queue.MemberwiseClone
+                    + queue.Finalize + ((IQueue)queue).TracedQueue;
+            }
+            """;
+
+        // Act
+        var (driver, compilation) = Run(source, warningsAsErrors: true);
+
+        // Assert
+        Assert.Empty(driver.GetRunResult().Diagnostics);
+        Assert.Empty(compilation.GetDiagnostics().Where(d => d.Severity >= DiagnosticSeverity.Warning));
+    }
+
+    [Fact]
+    public void QueueGettersCompileAlongsideAsyncMethodsInCSharp8()
+    {
+        // Arrange
+        const string source = """
+            #nullable enable
+            using AutoSpan;
+            [Traced] public interface IQueue
+            {
+                int Count { get; }
+                System.Threading.Tasks.Task DrainAsync();
+                string? @class { get; }
+                int Source { get; }
+                int _inner { get; }
+                int TracedQueue { get; }
+            }
+            """;
+
+        // Act
+        var (driver, compilation) = Run(source);
+
+        // Assert
+        Assert.Empty(driver.GetRunResult().Diagnostics);
+        Assert.Empty(compilation.GetDiagnostics().Where(d => d.Severity >= DiagnosticSeverity.Warning));
+        var queue = compilation.GetTypeByMetadataName("TracedQueue")!;
+        var property = Assert.IsAssignableFrom<IPropertySymbol>(Assert.Single(queue.GetMembers("class")));
+        Assert.Equal(NullableAnnotation.Annotated, property.NullableAnnotation);
+    }
+
+    [Theory]
+    [InlineData("[MaybeNull] string Optional { get; }", "[NotNull] string? Required { get; }")]
+    [InlineData("string Optional { [return: MaybeNull] get; }", "string? Required { [return: NotNull] get; }")]
+    public void GetterFlowContractsApplyToDirectCallsInCSharp8(string optional, string required)
+    {
+        // Arrange
+        string source = $$"""
+            #nullable enable
+            using System.Diagnostics.CodeAnalysis;
+            [AutoSpan.Traced] public interface IQueue
+            {
+                {{optional}}
+                {{required}}
+                {{optional.Replace("Optional", "TracedQueue")}}
+            }
+            public class Consumer
+            {
+                public int Read(TracedQueue queue) => queue.Required.Length + (queue.Optional?.Length ?? 0);
+            }
+            """;
+
+        // Act
+        var (driver, compilation) = Run(source, warningsAsErrors: true);
+        var (_, uncheckedRead) = Run(source.Replace("(queue.Optional?.Length ?? 0)", "queue.Optional.Length"), warningsAsErrors: true);
+
+        // Assert
+        Assert.Empty(driver.GetRunResult().Diagnostics);
+        Assert.Empty(compilation.GetDiagnostics().Where(d => d.Severity >= DiagnosticSeverity.Warning));
+        var error = Assert.Single(uncheckedRead.GetDiagnostics(), d => d.Severity == DiagnosticSeverity.Error);
+        Assert.Equal("CS8602", error.Id);
+        Assert.True(error.IsWarningAsError);
+        AssertSourceLocation(error, "queue.Optional");
+        var contract = compilation.GetTypeByMetadataName("IQueue")!;
+        var decorator = compilation.GetTypeByMetadataName("TracedQueue")!;
+        foreach (var property in contract.GetMembers().OfType<IPropertySymbol>())
+        {
+            var implementation = Assert.IsAssignableFrom<IPropertySymbol>(decorator.FindImplementationForInterfaceMember(property));
+            Assert.Equal(property.GetMethod!.GetReturnTypeAttributes().Select(a => a.AttributeClass?.Name),
+                implementation.GetMethod!.GetReturnTypeAttributes().Select(a => a.AttributeClass?.Name));
+        }
+    }
+
+    [Theory]
+    [InlineData("System.Collections.Generic.List<int*[]>")]
+    [InlineData("Outer<int*[]>.Nested")]
+    public void NestedUnsafeGetterOnlyBlocksItsOwnInterfaceInCSharp8(string type)
+    {
+        // Arrange
+        string source = $$"""
+            public class Outer<T> { public class Nested { } }
+            [AutoSpan.Traced] public unsafe interface IInvalid { {{type}} Values { get; } }
+            [AutoSpan.Traced] public interface IValid { Outer<int[]>.Nested Values { get; } }
+            """;
+
+        // Act
+        var (driver, compilation) = Run(source, allowUnsafe: true);
+
+        // Assert
+        var error = Assert.Single(driver.GetRunResult().Diagnostics);
+        Assert.Equal("AS0003", error.Id);
+        Assert.Equal(DiagnosticSeverity.Error, error.Severity);
+        Assert.Contains("unsafe", error.GetMessage());
+        AssertSourceLocation(error, "Values");
+        Assert.Null(compilation.GetTypeByMetadataName("TracedInvalid"));
+        Assert.NotNull(compilation.GetTypeByMetadataName("TracedValid"));
+        Assert.Empty(compilation.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error));
+    }
+
+    [Fact]
     public void ValidSyntaxCompilesAsCSharp8()
     {
         const string source = """
@@ -45,7 +176,6 @@ public sealed class GeneratorSyntaxDiagnosticTests
     [InlineData("[Traced] public interface IExample<T> { void M(); }", "AS0002", "IExample", "non-generic")]
     [InlineData("public interface IBase { void M(); } [Traced] public interface IExample : IBase { }", "AS0002", "IExample", "without base interfaces")]
     [InlineData("public class Container { [Traced] public interface IExample { void M(); } }", "AS0002", "IExample", "namespace scope")]
-    [InlineData("[Traced] public interface IExample { int Value { get; } }", "AS0003", "Value", "ordinary instance method")]
     [InlineData("[Traced] public interface IExample { event System.Action Changed; }", "AS0003", "Changed", "ordinary instance method")]
     [InlineData("[Traced] public interface IExample { static void M() { } }", "AS0003", "M", "use an instance method")]
     [InlineData("[Traced] public interface IExample { void M(out int value); }", "AS0003", "value", "pass this parameter by value")]
@@ -58,6 +188,44 @@ public sealed class GeneratorSyntaxDiagnosticTests
         Assert.Contains(remedy, error.GetMessage());
         AssertSourceLocation(error, identifier);
         Assert.Null(compilation.GetTypeByMetadataName("TracedExample"));
+        Assert.Empty(compilation.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error));
+    }
+
+    [Theory]
+    [InlineData("int Value { get; set; }", "Value", "get-only")]
+    [InlineData("int Value { set; }", "Value", "get-only")]
+    [InlineData("int Value { get; init; }", "Value", "get-only")]
+    [InlineData("int this[int i] { get; }", "this", "indexer")]
+    [InlineData("ref int Value { get; }", "Value", "return by value")]
+    [InlineData("ref readonly int Value { get; }", "Value", "return by value")]
+    [InlineData("static abstract int Value { get; }", "Value", "instance property")]
+    [InlineData("static int Value => 1;", "Value", "instance property")]
+    [InlineData("int Value => 1;", "Value", "abstract getter")]
+    [InlineData("protected int Value { get; }", "Value", "public property")]
+    public void UnsupportedPropertiesOnlyBlockTheirOwnInterface(string member, string identifier, string remedy)
+    {
+        // Arrange
+        string source = $$"""
+            using AutoSpan;
+            [Traced] public interface IInvalid { {{member}} void Run(); }
+            [Traced] public interface IValid { int Count { get; } }
+            """;
+
+        // Act
+        var (driver, compilation) = Run(source, LanguageVersion.CSharp11);
+
+        // Assert
+        var result = driver.GetRunResult();
+        var error = Assert.Single(result.Diagnostics);
+        Assert.Equal("AS0003", error.Id);
+        Assert.Equal(DiagnosticSeverity.Error, error.Severity);
+        Assert.Contains(remedy, error.GetMessage());
+        AssertSourceLocation(error, identifier);
+        Assert.Null(compilation.GetTypeByMetadataName("TracedInvalid"));
+        Assert.NotNull(compilation.GetTypeByMetadataName("TracedValid"));
+        var di = Assert.Single(result.GeneratedTrees, tree => tree.FilePath.EndsWith("AutoSpan.DependencyInjection.g.cs"));
+        Assert.DoesNotContain("IInvalid", di.ToString());
+        Assert.Contains("IValid", di.ToString());
         Assert.Empty(compilation.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error));
     }
 
@@ -151,13 +319,15 @@ public sealed class GeneratorSyntaxDiagnosticTests
         Assert.Empty(compilation.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error));
     }
 
-    private static (GeneratorDriver Driver, Compilation Compilation) Run(string source)
+    private static (GeneratorDriver Driver, Compilation Compilation) Run(string source, LanguageVersion version = LanguageVersion.CSharp8,
+        bool allowUnsafe = false, bool warningsAsErrors = false)
     {
-        var options = new CSharpParseOptions(LanguageVersion.CSharp8);
+        var options = new CSharpParseOptions(version);
         var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator)
             .Select(path => MetadataReference.CreateFromFile(path));
         var compilation = CSharpCompilation.Create("SyntaxConsumer", new[] { CSharpSyntaxTree.ParseText(source, options, path: "Consumer.cs") }, references,
-            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, allowUnsafe: allowUnsafe,
+                generalDiagnosticOption: warningsAsErrors ? ReportDiagnostic.Error : ReportDiagnostic.Default));
         GeneratorDriver driver = CSharpGeneratorDriver.Create(new[] { new TracingGenerator().AsSourceGenerator() }, parseOptions: options);
         driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out var output, out _);
         return (driver, output);
