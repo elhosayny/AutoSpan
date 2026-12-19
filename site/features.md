@@ -136,5 +136,10 @@ The consumer must provide the `System.Diagnostics.Activity` APIs used by generat
 | AS0004 | A `[SpanTag]` annotates an unsupported parameter type or has an empty name. | Use a supported type and a non-empty name (or omit the name), or remove the annotation. |
 | AS0005 | A `[SpanName]` is null, empty, or whitespace-only. | Supply a name or omit the annotation to use the default. |
 | AS0006 | A `[SpanKind]` is not a defined activity kind. | Use a supported `ActivityKind` member. |
+| AS0007 | Warning: a later `[SpanTag]` reuses a key on the same traced method. | Give the later tag a distinct name, or remove the annotation if you don't need the value. |
 
-AutoSpan reports AS0002–AS0005 at the original declaration or attribute rather than in a generated file. It skips the decorator and DI registration for the invalid interface; other valid interfaces can still be generated.
+AutoSpan reports AS0002–AS0006 at the original declaration or attribute rather than in a generated file. It skips the decorator and DI registration for the invalid interface; other valid interfaces can still be generated.
+
+**Upgrading from beta.6:** AS0007 can break builds that treat warnings as errors. It does not suppress the decorator or DI registration. As before, each later non-null value written to the same key overwrites the previous value.
+
+For example, `void Move([SpanTag] int id, [SpanTag("id")] int target)` warns on the second attribute. Use `[SpanTag("target.id")]` to keep both values. AutoSpan compares valid keys using ordinal, case-sensitive equality (`id` and `ID` differ) and warns at each reuse after the first. Overloads are checked separately. `[SkipTracing]` methods write no tags, so they still get AS0004 for invalid tags but not AS0007.

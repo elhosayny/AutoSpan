@@ -292,6 +292,98 @@ public sealed class GeneratorSyntaxDiagnosticTests
         Assert.Null(compilation.GetTypeByMetadataName("TracedExample"));
     }
 
+    [Fact]
+    public void DuplicateTagKeysWarnAtEachLaterAttributeWithoutChangingGeneration()
+    {
+        // Arrange
+        const string source = """
+            using AutoSpan;
+            [Traced] public interface IExample
+            {
+                void M([SpanTag] int id, [SpanTag("id")] long? second, [SpanTag("id")] string third, string secret);
+                void M([SpanTag("id")] int first, [SpanTag] int id);
+                void Other([SpanTag("x")] int a, [SpanTag("x")] int b);
+            }
+            """;
+
+        // Act
+        var (driver, compilation) = Run(source);
+        var result = driver.GetRunResult();
+
+        // Assert
+        Assert.Collection(result.Diagnostics,
+            d => AssertDuplicate(d, "id", "SpanTag(\"id\")", "long? second"),
+            d => AssertDuplicate(d, "id", "SpanTag(\"id\")", "string third"),
+            d => AssertDuplicate(d, "id", "SpanTag", "int id);"),
+            d => AssertDuplicate(d, "x", "SpanTag(\"x\")", "int b"));
+        Assert.DoesNotContain(compilation.GetDiagnostics(), d => d.Severity == DiagnosticSeverity.Error);
+        var decorator = compilation.GetTypeByMetadataName("TracedExample");
+        Assert.NotNull(decorator);
+        string generated = decorator.DeclaringSyntaxReferences.Single().SyntaxTree.ToString();
+        Assert.Equal(5, generated.Split("SetTag(\"id\"").Length - 1);
+        Assert.DoesNotContain("SetTag(\"secret\"", generated);
+        var registrations = Assert.Single(result.GeneratedTrees, tree => tree.FilePath.EndsWith("AutoSpan.DependencyInjection.g.cs"));
+        Assert.Contains("IExample", registrations.ToString());
+
+        void AssertDuplicate(Diagnostic diagnostic, string key, string attribute, string parameter)
+        {
+            Assert.Equal("AS0007", diagnostic.Id);
+            Assert.Equal(DiagnosticSeverity.Warning, diagnostic.Severity);
+            Assert.Contains($"'{key}'", diagnostic.GetMessage());
+            Assert.Contains("distinct", diagnostic.GetMessage());
+            AssertSourceLocation(diagnostic, attribute);
+            Assert.Equal(source.IndexOf(attribute + "] " + parameter, StringComparison.Ordinal), diagnostic.Location.SourceSpan.Start);
+        }
+    }
+
+    [Fact]
+    public void DuplicateTagChecksIgnoreCaseDifferencesSeparateMethodsAndSkippedMethods()
+    {
+        // Arrange
+        const string source = """
+            using AutoSpan;
+            [Traced] public interface IExample
+            {
+                void M([SpanTag] int id, [SpanTag("ID")] int other);
+                void M([SpanTag] string id);
+                void Other([SpanTag] int id);
+                [SkipTracing] void Skip([SpanTag] int id, [SpanTag("id")] int next);
+            }
+            """;
+
+        // Act
+        var (driver, compilation) = Run(source);
+
+        // Assert
+        Assert.Empty(driver.GetRunResult().Diagnostics);
+        Assert.NotNull(compilation.GetTypeByMetadataName("TracedExample"));
+        Assert.DoesNotContain(compilation.GetDiagnostics(), d => d.Severity == DiagnosticSeverity.Error);
+    }
+
+    [Fact]
+    public void InvalidTagsNeitherReserveNorConflictWithValidKeys()
+    {
+        // Arrange
+        const string source = """
+            using AutoSpan;
+            [Traced] public interface IExample
+            {
+                void M([SpanTag("id")] object bad, [SpanTag] int id, [SpanTag("id")] object alsoBad);
+                void Empty([SpanTag("")] int a, [SpanTag("")] int b);
+                [SkipTracing] void Skip([SpanTag] object invalid);
+            }
+            """;
+
+        // Act
+        var (driver, compilation) = Run(source);
+
+        // Assert
+        var diagnostics = driver.GetRunResult().Diagnostics;
+        Assert.Equal(5, diagnostics.Length);
+        Assert.All(diagnostics, d => Assert.Equal("AS0004", d.Id));
+        Assert.Null(compilation.GetTypeByMetadataName("TracedExample"));
+    }
+
     private static void AssertSourceLocation(Diagnostic diagnostic, string text)
     {
         Assert.True(diagnostic.Location.IsInSource);

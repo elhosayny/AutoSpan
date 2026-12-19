@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
 using Microsoft.CodeAnalysis;
@@ -16,12 +17,14 @@ internal static class ParameterAnalyzer
 
     /// <summary>Captures parameter declarations and reports invalid tag annotations.</summary>
     /// <param name="method">The method whose parameters are analyzed.</param>
-    /// <param name="diagnostics">Receives errors for invalid tag annotations.</param>
+    /// <param name="skipTracing">Whether the method forwards directly without recording tags.</param>
+    /// <param name="diagnostics">Receives diagnostics for invalid or duplicate tags.</param>
     /// <returns>Parameter models in declaration order.</returns>
-    public static ImmutableArray<ParameterModel> Analyze(IMethodSymbol method, ImmutableArray<GeneratorDiagnostic>.Builder diagnostics)
+    public static ImmutableArray<ParameterModel> Analyze(IMethodSymbol method, bool skipTracing, ImmutableArray<GeneratorDiagnostic>.Builder diagnostics)
     {
         var parameters = ImmutableArray.CreateBuilder<ParameterModel>();
         var attributeDefaults = SelectAttributeDefaults(method);
+        HashSet<string>? tagNames = null;
 
         foreach (var parameter in method.Parameters)
         {
@@ -38,10 +41,17 @@ internal static class ParameterAnalyzer
                     string remedy = !validType
                         ? "use string, bool, int, long, double or a nullable supported type, or remove [SpanTag]"
                         : "use a non-empty tag name or use [SpanTag] to use the parameter name";
-                    var location = tag.ApplicationSyntaxReference?.GetSyntax().GetLocation()
-                        ?? parameter.Locations.FirstOrDefault(candidate => candidate.IsInSource);
-                    diagnostics.Add(new GeneratorDiagnostic("AS0004", parameter.Name, remedy, location));
+                    diagnostics.Add(new GeneratorDiagnostic("AS0004", parameter.Name, remedy, TagLocation(tag, parameter)));
                     tagName = null;
+                }
+                else if (!skipTracing)
+                {
+                    tagNames ??= new HashSet<string>(StringComparer.Ordinal);
+                    if (!tagNames.Add(tagName))
+                    {
+                        diagnostics.Add(new GeneratorDiagnostic(GeneratorDiagnostic.DuplicateSpanTagId, tagName,
+                            "use a distinct [SpanTag] name to avoid overwriting an earlier value", TagLocation(tag, parameter)));
+                    }
                 }
             }
 
@@ -62,6 +72,10 @@ internal static class ParameterAnalyzer
 
         return parameters.ToImmutable();
     }
+
+    private static Location? TagLocation(AttributeData tag, IParameterSymbol parameter) =>
+        tag.ApplicationSyntaxReference?.GetSyntax().GetLocation()
+        ?? parameter.Locations.FirstOrDefault(candidate => candidate.IsInSource);
 
     /// <summary>Selects defaults that must be emitted as attributes to preserve parameter ordering.</summary>
     /// <param name="method">The method to analyze or render.</param>

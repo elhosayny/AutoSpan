@@ -106,11 +106,11 @@ internal static class InterfaceAnalyzer
                     continue;
                 }
 
-                var parameters = ParameterAnalyzer.Analyze(method, diagnostics);
-                string? activityName = GetActivityName(method, diagnostics);
-                string? activityKind = GetActivityKind(method, diagnostics);
                 bool skipTracing = method.GetAttributes().Any(attribute =>
                     attribute.AttributeClass?.ToDisplayString() == SkipTracingAttributeName);
+                var parameters = ParameterAnalyzer.Analyze(method, skipTracing, diagnostics);
+                string? activityName = GetActivityName(method, diagnostics);
+                string? activityKind = GetActivityKind(method, diagnostics);
 
                 var namedType = method.ReturnType as INamedTypeSymbol;
                 string definition = namedType?.OriginalDefinition.ToDisplayString() ?? "";
@@ -127,7 +127,7 @@ internal static class InterfaceAnalyzer
         using var hash = SHA256.Create();
         string hint = "AutoSpan." + BitConverter.ToString(hash.ComputeHash(Encoding.UTF8.GetBytes(fullName))).Replace("-", "") + ".g.cs";
 
-        bool supported = diagnostics.Count == 0;
+        bool supported = !diagnostics.Any(diagnostic => diagnostic.BlocksGeneration);
         var model = new InterfaceModel(hint, fullName, name, className, namespaceName, symbol.ContainingAssembly.Name,
             symbol.DeclaredAccessibility == Accessibility.Public ? "public" : "internal", supported,
             supported ? methods.ToImmutable() : ImmutableArray<MethodModel>.Empty,
